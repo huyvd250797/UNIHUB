@@ -1,3 +1,10 @@
+# V1.1.1 — In-App Connection Configuration
+
+- Chuyển danh sách host API/database và cho phép mạng nội bộ vào giao diện từng trường; không cần đổi env hoặc redeploy khi thêm host.
+- Host tách theo đơn vị và loại API/DB; chỉ quản trị tổng được thêm/thu hồi. Quản trị đơn vị được xem để cấu hình nguồn.
+- Kết nối đọc chính/kiểm tra nguồn cùng dùng chính sách host lưu trong Supabase, mặc định chặn khi chưa cấp; bỏ dùng env host cũ.
+- Migration 002 tạo bảng host chỉ server service-role truy cập. Các kết nối đã lưu được giữ, cần cấp lại host trên app sau nâng cấp.
+
 # UNIHUB — Changelog
 
 ## V1.1.0 — Secure Access & Multi-Institution Live Data — 08/12/2026

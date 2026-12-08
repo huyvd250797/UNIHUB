@@ -1,5 +1,5 @@
 import { z } from "zod";
-export const RELEASE = "Secure Access & Multi-Institution Live Data";
+export const RELEASE = "In-App Connection Configuration";
 export type Institution = {
   id: string;
   slug: string;

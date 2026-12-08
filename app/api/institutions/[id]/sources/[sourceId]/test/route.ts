@@ -1,6 +1,6 @@
 import { authorize, audit, dbCheck } from "@/lib/server/supabase";
 import { route } from "@/lib/server/http";
-import { sourceById } from "@/lib/server/source-store";
+import { sourceById, hostRules } from "@/lib/server/source-store";
 import { readSource } from "@/lib/server/connectors";
 import { unseal, AppError } from "@/lib/server/security";
 export const maxDuration = 60;
@@ -15,6 +15,7 @@ export const POST = route(async (_, context) => {
         ? unseal(source.secret_cipher, `${id}:${sourceId}`)
         : {},
       true,
+      await hostRules(a),
     );
     const at = new Date().toISOString();
     const { error } = await a.admin

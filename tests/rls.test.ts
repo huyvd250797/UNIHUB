@@ -123,3 +123,17 @@ test("primary-source save is atomic and never changes another institution", asyn
     await db.close();
   }
 });
+
+test("host migration is repeatable and direct access cannot change connection permissions", async () => {
+ const db=await fixtureDatabase();
+ try {
+  await db.exec(readFileSync("supabase/migrations/002_in_app_host_rules.sql","utf8"));
+  await db.exec(`set role service_role`);
+  await db.query(`insert into unihub_host_rules(institution_id,kind,hostname) values($1,'db','db.school.example')`,[epu]);
+  const rules=await db.query(`select * from unihub_host_rules where institution_id=$1`,[dntu]);
+  assert.equal(rules.rows.length,0);
+  await db.exec(`set role authenticated;select set_config('request.jwt.claim.sub','${admin}',false)`);
+  await assert.rejects(()=>db.query("select * from unihub_host_rules"),/permission denied/);
+  await assert.rejects(()=>db.query("update unihub_host_rules set allow_private=true"),/permission denied/);
+ } finally {await db.close();}
+});

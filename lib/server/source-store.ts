@@ -107,6 +107,8 @@ export async function primaryStudents(
       source.secret_cipher
         ? unseal(source.secret_cipher, `${a.unit.id}:${source.id}`)
         : {},
+      false,
+      await hostRules(a),
     );
     const at = new Date().toISOString();
     const result = await a.admin
@@ -138,4 +140,10 @@ export async function primaryStudents(
       .eq("institution_id", a.unit.id);
     throw e;
   }
+}
+
+export async function hostRules(a: Awaited<ReturnType<typeof authorize>>) {
+  const { data, error } = await a.admin.from("unihub_host_rules").select("kind,hostname,allow_private").eq("institution_id", a.unit.id);
+  dbCheck(error);
+  return data || [];
 }

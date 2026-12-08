@@ -3922,3 +3922,8 @@ html[data-theme="dark"] .icon-tile:not(.blue) {
     max-width: 110px;
   }
 }
+.host-policy { margin-bottom: 24px; padding: 24px; }
+.host-policy h2 { margin: 8px 0; }
+.host-policy > p { color: var(--text-muted); line-height: 1.7; }
+.host-policy-form { display: grid; grid-template-columns: 140px minmax(180px, 1fr) minmax(180px, 1fr) auto; gap: 12px; align-items: end; margin: 20px 0; }
+@media(max-width: 800px) { .host-policy-form { grid-template-columns: 1fr; } .host-policy { padding: 18px; } }

@@ -118,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="topbar-right">
           <button className="version" onClick={() => setRelease(true)}>
-            V1.1.0<span>Multi-Institution</span>
+            V1.1.1<span>Multi-Institution</span>
           </button>
           <div className="theme-switch" aria-label="Chế độ giao diện">
             {[
@@ -323,7 +323,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </span>
-            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.0</button>
+            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.1</button>
           </footer>
         </main>
       </div>
@@ -478,7 +478,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {release && (
         <Modal
-          title="UNIHUB V1.1.0"
+          title="UNIHUB V1.1.1"
           description={RELEASE}
           onClose={() => setRelease(false)}
         >
@@ -487,7 +487,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <h3>Một cổng dữ liệu cho nhiều đơn vị</h3>
             <p>
               Đăng nhập và phân quyền; cấu hình nhiều trường; nguồn API/database
-              riêng; ánh xạ dữ liệu; bảo vệ thông tin xác thực ở backend.
+              riêng; cấp hostname trên app không cần redeploy; ánh xạ dữ liệu; bảo vệ thông tin xác thực ở backend.
             </p>
             <div className="notice">
               <Info size={18} />

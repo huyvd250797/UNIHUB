@@ -12,6 +12,7 @@ import {
 import { useWorkspace } from "@/components/workspace-provider";
 import { usePortal } from "@/components/portal-provider";
 import { PageHeading, Badge, Empty, Modal } from "@/components/ui";
+import { HostPolicy } from "@/components/host-policy";
 import { SourceEditor } from "@/components/source-editor";
 import { type SourcePublic } from "@/lib/portal";
 import { api } from "@/lib/client-api";
@@ -111,6 +112,7 @@ export default function Sources() {
         Một đơn vị có thể lưu nhiều nguồn. Nguồn chính cung cấp dữ liệu cho Sinh
         viên. Sau khi lưu, kiểm tra kết nối và ánh xạ trước khi khai thác.
       </div>
+      {!unit.demo && <HostPolicy key={unit.id} institutionId={unit.id} canEdit={!!portal.context.user?.global_admin} />}
       {error && (
         <p className="error-banner" role="alert">
           {error}

@@ -80,39 +80,25 @@ export function isPrivateAddress(address: string): boolean {
     (p[0] === 100 && p[1] >= 64 && p[1] <= 127)
   );
 }
-export async function assertAllowedHost(host: string, kind: "api" | "db") {
-  const normalized = host.toLowerCase().replace(/^\[|\]$/g, "");
-  const list = (
-    process.env[
-      kind === "api" ? "UNIHUB_ALLOWED_API_HOSTS" : "UNIHUB_ALLOWED_DB_HOSTS"
-    ] || ""
-  )
-    .split(",")
-    .map((v) => v.trim().toLowerCase())
-    .filter(Boolean);
-  if (!list.includes(normalized))
-    throw new AppError(
-      400,
-      "Host nguồn chưa được cho phép trên máy chủ. Quản trị tổng cần cập nhật danh sách host được phép kết nối.",
-    );
-  if (
-    normalized === "169.254.169.254" ||
-    normalized === "metadata.google.internal"
-  )
+export type HostRule = { kind: "api" | "db"; hostname: string; allow_private: boolean };
+export function normalizeHost(value: string) {
+  const host = value.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host.length > 253 || (!isIP(host) && !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)))
+    throw new AppError(400, "Nhập hostname hoặc IP, không gồm giao thức, cổng hay đường dẫn.");
+  return host;
+}
+export async function assertAllowedHost(host: string, kind: "api" | "db", rules: HostRule[] = []) {
+  const normalized = normalizeHost(host);
+  const rule = rules.find(r => r.kind === kind && r.hostname === normalized);
+  if (!rule) throw new AppError(400, "Host nguồn chưa được cho phép. Quản trị tổng thêm host trong Nguồn dữ liệu → Host được phép của đơn vị.");
+  if (normalized === "169.254.169.254" || normalized === "metadata.google.internal")
     throw new AppError(400, "Host nguồn không được phép.");
-  const addresses = isIP(normalized)
-    ? [{ address: normalized }]
-    : await lookup(normalized, { all: true });
-  if (!addresses.length)
-    throw new AppError(400, "Không phân giải được host nguồn.");
-  if (
-    process.env.UNIHUB_ALLOW_PRIVATE_HOSTS !== "true" &&
-    addresses.some((v) => isPrivateAddress(v.address))
-  )
-    throw new AppError(
-      400,
-      "Nguồn dùng địa chỉ mạng nội bộ. Cần cấu hình cầu nối và cho phép host nội bộ trên máy chủ.",
-    );
+  const addresses = isIP(normalized) ? [{ address: normalized }] : await lookup(normalized, { all: true });
+  if (!addresses.length) throw new AppError(400, "Không phân giải được host nguồn.");
+  if (addresses.some(v => v.address === "169.254.169.254")) throw new AppError(400, "Host nguồn không được phép.");
+  if (!rule.allow_private && addresses.some(v => isPrivateAddress(v.address)))
+    throw new AppError(400, "Nguồn dùng địa chỉ mạng nội bộ. Quản trị tổng cần cho phép mạng nội bộ cho host này trong app; máy chủ vẫn cần có đường kết nối.");
+  return rule;
 }
 export function safeIdentifier(s: string) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(s))

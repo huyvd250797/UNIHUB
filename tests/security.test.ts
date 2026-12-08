@@ -55,13 +55,19 @@ test("host and origin restrictions reject arbitrary/internal destinations", asyn
     "::ffff:127.0.0.1",
   ])
     assert.equal(isPrivateAddress(address), true, address);
-  process.env.UNIHUB_ALLOWED_API_HOSTS = "127.0.0.1";
-  delete process.env.UNIHUB_ALLOW_PRIVATE_HOSTS;
-  await assert.rejects(() => assertAllowedHost("127.0.0.1", "api"), /nội bộ/);
+
+
+  await assert.rejects(() => assertAllowedHost("127.0.0.1", "api", [{kind:"api",hostname:"127.0.0.1",allow_private:false}]), /nội bộ/);
   await assert.rejects(
     () => assertAllowedHost("not-allowed.example", "api"),
     /chưa được cho phép/,
   );
+  process.env.UNIHUB_ALLOWED_API_HOSTS="127.0.0.1";
+  process.env.UNIHUB_ALLOW_PRIVATE_HOSTS="true";
+  await assert.rejects(()=>assertAllowedHost("127.0.0.1","api"), /chưa được cho phép/);
+  await assert.rejects(()=>assertAllowedHost("127.0.0.1","db",[{kind:"api",hostname:"127.0.0.1",allow_private:true}]),/chưa được cho phép/);
+  await assert.rejects(()=>assertAllowedHost("169.254.169.254","api",[{kind:"api",hostname:"169.254.169.254",allow_private:true}]),/không được phép/);
+
 });
 test("SQL adapters quote configured identifiers and keep pagination parameters separate", () => {
   const c = defaultSource().config;
@@ -77,8 +83,8 @@ test("SQL adapters quote configured identifiers and keep pagination parameters s
   }
 });
 test("live API follows pagination, retains IDs, detects repeated pages and never returns truncated data", async () => {
-  process.env.UNIHUB_ALLOWED_API_HOSTS = "127.0.0.1";
-  process.env.UNIHUB_ALLOW_PRIVATE_HOSTS = "true";
+
+
   let mode = "normal";
   const calls: number[] = [];
   const server = createServer((req, res) => {
@@ -117,30 +123,31 @@ test("live API follows pagination, retains IDs, detects repeated pages and never
     institution_id: "epu",
     secret_cipher: null,
   };
+  const rules = [{kind:"api" as const,hostname:"127.0.0.1",allow_private:true}];
   try {
-    const rows = await readSource(source, { token: "fixture-token" });
+    const rows = await readSource(source, { token: "fixture-token" }, false, rules);
     assert.equal(rows.length, 7);
     assert.equal(rows[0].code, "001");
     assert.deepEqual(calls, [1, 2, 3]);
-    mode='no-total';calls.length=0;assert.equal((await readSource(source,{token:'fixture-token'})).length,7);assert.deepEqual(calls,[1,2,3,4]);
+    mode='no-total';calls.length=0;assert.equal((await readSource(source,{token:'fixture-token'},false,rules)).length,7);assert.deepEqual(calls,[1,2,3,4]);
     mode = "repeat";
     await assert.rejects(
-      () => readSource(source, { token: "fixture-token" }),
+      () => readSource(source, { token: "fixture-token" }, false, rules),
       /lặp trang/,
     );
     mode = "oversize";
     await assert.rejects(
-      () => readSource(source, { token: "fixture-token" }),
+      () => readSource(source, { token: "fixture-token" }, false, rules),
       /20.000/,
     );
     mode = "normal";
     await assert.rejects(
-      () => readSource(source, { token: "incorrect" }),
+      () => readSource(source, { token: "incorrect" },false,rules),
       /HTTP 401/,
     );
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    delete process.env.UNIHUB_ALLOW_PRIVATE_HOSTS;
+  
   }
 });

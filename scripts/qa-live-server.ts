@@ -65,6 +65,7 @@ const tables: Record<string, any[]> = {
       can_export: true,
     },
   ],
+  unihub_host_rules: [unitA,unitB].map(institution_id=>({institution_id,kind:"api",hostname:"127.0.0.1",allow_private:true})),
   unihub_sources: [],
   unihub_audit_log: [],
 };
@@ -288,7 +289,7 @@ const server = createServer(async (req, res) => {
         const keys =
           table === "unihub_memberships"
             ? ["institution_id", "user_id"]
-            : ["id"];
+            : table === "unihub_host_rules" ? ["institution_id","kind","hostname"] : ["id"];
         const old = req.headers.prefer?.includes("merge-duplicates")
           ? tables[table].find((r) => keys.every((k) => r[k] === data[k]))
           : null;
@@ -366,8 +367,6 @@ server.listen(3133, "127.0.0.1", () => {
         SUPABASE_SERVICE_ROLE_KEY: serviceKey,
         UNIHUB_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
         UNIHUB_APP_URL: "http://127.0.0.1:3120",
-        UNIHUB_ALLOWED_API_HOSTS: "127.0.0.1",
-        UNIHUB_ALLOW_PRIVATE_HOSTS: "true",
         NEXT_PUBLIC_UNIHUB_ENABLE_DEMO: "false",
       },
     },

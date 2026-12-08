@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: "%s · UNIHUB",
   },
   description:
-    "Dashboard và phân hệ Sinh viên — Secure Access & Multi-Institution Live Data V1.1.0",
+    "Dashboard và phân hệ Sinh viên — Secure Access & Multi-Institution Live Data V1.1.1",
   robots: { index: false, follow: false },
   icons: { icon: "/icon.svg" },
 };

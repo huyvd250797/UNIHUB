@@ -1,4 +1,4 @@
-# UNIHUB V1.1.0 — Secure Access & Multi-Institution Live Data
+# UNIHUB V1.1.1 — In-App Connection Configuration
 
 Cổng dữ liệu & báo cáo đa đơn vị. Nâng cấp từ source V1.0.0 Boss cung cấp, đổi nhận diện toàn bộ sang UNIHUB; giữ tra cứu, hồ sơ, nhập/xuất Excel, PC/mobile và sáng/tối/hệ thống.
 
@@ -7,7 +7,7 @@ Cổng dữ liệu & báo cáo đa đơn vị. Nâng cấp từ source V1.0.0 Bo
 - Trang chủ hiển thị block các đơn vị được cấp quyền. Tạo EPU, DNTU hoặc đơn vị khác một lần, lưu lâu dài trong Supabase rồi chuyển workspace trên cùng domain.
 - Mỗi đơn vị có mã, tên, slug, logo HTTPS, màu, trạng thái hoạt động và bật/tắt Sinh viên.
 - Đăng nhập, đăng xuất, khôi phục/đặt mật khẩu, mời tài khoản. Cookie phiên HttpOnly; backend xác minh tài khoản bằng Supabase Auth.
-- Quản trị tổng, quản trị đơn vị, người khai thác; quyền xuất cấp riêng cho người khai thác. Quyền quản trị đơn vị bao gồm quyền xuất. Quyền ở V1.1.0 theo đơn vị/vai trò, chưa chia theo từng lớp hoặc từng cột.
+- Quản trị tổng, quản trị đơn vị, người khai thác; quyền xuất cấp riêng cho người khai thác. Quyền quản trị đơn vị bao gồm quyền xuất. Quyền ở V1.1.1 theo đơn vị/vai trò, chưa chia theo từng lớp hoặc từng cột.
 - Lưu nhiều nguồn API/database cho một đơn vị; chọn một nguồn chính của Sinh viên. Tài khoản/token/mật khẩu nguồn mã hóa AES-256-GCM với khóa chỉ có ở backend; UI không đọc lại secret.
 - REST JSON: Base URL, endpoint GET, items/total path, Bearer/API key header/Basic/không xác thực, phân trang page/offset/không phân trang.
 - PostgreSQL, SQL Server, MySQL: host/port/database, tài khoản chỉ đọc, TLS, schema/view báo cáo. Chỉ tạo SELECT với định danh kiểm tra và tham số phân trang; không nhận SQL tự do.
@@ -48,7 +48,7 @@ Muốn dùng backend thật, tạo `.env.local` từ `.env.example` và cấu h�
 
 ## 5. Tạo Supabase và chạy migration
 
-1. Tạo/chọn dự án Supabase được phép dùng cho UNIHUB. Vào SQL Editor, chạy **supabase/migrations/001_unihub_multi_institution.sql** hoặc file TXT migration gửi riêng. Chạy trước deploy/source V1.1.0.
+1. Tạo/chọn dự án Supabase được phép dùng cho UNIHUB. Vào SQL Editor, chạy **supabase/migrations/001_unihub_multi_institution.sql** hoặc file TXT migration gửi riêng. Sau đó chạy **supabase/migrations/002_in_app_host_rules.sql**. Nếu dùng file TXT gửi riêng, file chứa đầy đủ cả 001 + 002. Nếu đã chạy 001 ở V1.1.0 thì chỉ cần chạy 002 trong source.
 2. Migration tạo profiles, institutions, memberships, sources, audit log; RLS, hàm lưu nguồn nguyên tử, hàm tìm tài khoản theo email và trigger profile từ Auth. Không chèn EPU/DNTU thật hoặc tài khoản mặc định.
 3. Vào Authentication → Users, tạo tài khoản quản trị đầu tiên và xác nhận email bằng cơ chế của Supabase. Trigger tạo profile; các user cũ được bổ sung profile khi chạy migration.
 4. Cấp quản trị tổng bằng SQL Editor, thay email đúng của Boss:
@@ -71,9 +71,6 @@ where email = 'YOUR_ADMIN_EMAIL';
 | SUPABASE_SERVICE_ROLE_KEY      | Service role key trong API settings, chỉ backend                                                        | Secret                                  |
 | UNIHUB_ENCRYPTION_KEY          | 32 byte ngẫu nhiên, mã hóa base64                                                                       | Secret, giữ ổn định giữa các lần deploy |
 | UNIHUB_APP_URL                 | Origin chính xác, ví dụ `https://your-app.vercel.app` hoặc `http://127.0.0.1:3000`, không có dấu / cuối | Backend, kiểm tra origin và callback    |
-| UNIHUB_ALLOWED_API_HOSTS       | Hostname được phép, ví dụ `api.epu.example,api.dntu.example`, không có scheme/path/port                 | Backend allowlist                       |
-| UNIHUB_ALLOWED_DB_HOSTS        | Hostname hoặc IP database được phép                                                                     | Backend allowlist                       |
-| UNIHUB_ALLOW_PRIVATE_HOSTS     | Mặc định false; chỉ bật true nếu có đường kết nối nội bộ được phê duyệt                                 | Backend                                 |
 | NEXT_PUBLIC_UNIHUB_ENABLE_DEMO | false cho vận hành; true cho khu minh họa riêng                                                         | Public configuration                    |
 
 Tạo khóa mã hóa trên máy của Boss:
@@ -84,7 +81,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 Giữ khóa ở nơi an toàn và trong biến môi trường backend. Không đổi/xóa khóa tùy tiện sau khi đã lưu nguồn: secret cũ sẽ không giải mã được; cần khôi phục đúng khóa hoặc nhập lại thông tin kết nối. Không tạo service key, password database hay encryption key trong client, Git hoặc localStorage.
 
-Preview và Production cần `UNIHUB_APP_URL` đúng URL của môi trường tương ứng. Thay biến môi trường trên Vercel cần redeploy. Danh sách host được thiết lập khi thêm kết nối mới; chuyển giữa các trường đã lưu không cần sửa cấu hình.
+Preview và Production cần `UNIHUB_APP_URL` đúng URL của môi trường tương ứng. Thay biến môi trường trên Vercel cần redeploy. Danh sách host được quản trị tổng thiết lập trong app theo từng trường; chuyển giữa các trường đã lưu không cần sửa cấu hình.
 
 ## 7. Cấu hình email và khôi phục mật khẩu
 
@@ -156,7 +153,7 @@ Thông tin xác thực đã lưu không được điền ngược vào form. Đ�
 
 ## 9. Dữ liệu thật, giới hạn và xuất Excel
 
-V1.1.0 giữ giới hạn nền tảng **20.000 hồ sơ/lần lấy**. Backend đọc phân trang từ nguồn và chỉ trả snapshot đầy đủ trong giới hạn; bảng/dashboard lọc, phân trang trong snapshot đã nhận. Đây chưa phải giao diện truy vấn server từng trang cho dữ liệu không giới hạn. Quá giới hạn, nguồn lặp trang, tổng không khớp, lỗi quyền/TLS hoặc timeout thì báo lỗi; không trả một phần như toàn bộ dữ liệu.
+V1.1.1 giữ giới hạn nền tảng **20.000 hồ sơ/lần lấy**. Backend đọc phân trang từ nguồn và chỉ trả snapshot đầy đủ trong giới hạn; bảng/dashboard lọc, phân trang trong snapshot đã nhận. Đây chưa phải giao diện truy vấn server từng trang cho dữ liệu không giới hạn. Quá giới hạn, nguồn lặp trang, tổng không khớp, lỗi quyền/TLS hoặc timeout thì báo lỗi; không trả một phần như toàn bộ dữ liệu.
 
 Một trang API tối đa 8 MB, mỗi lần gọi timeout 10 giây, vòng lấy nguồn có giới hạn thời gian khoảng 40 giây. Các route đọc/xuất đặt maxDuration 60 giây, vẫn phụ thuộc giới hạn gói Vercel và đường mạng thực tế. Nguồn lớn/chậm cần giới hạn view/endpoint hoặc phát triển tiếp cơ chế truy vấn quy mô lớn.
 
@@ -191,7 +188,7 @@ Boss tự thực hiện theo phân công. Với repo mới trống, trong thư m
 ```bash
 git init
 git add .
-git commit -m "UNIHUB V1.1.0 - Secure Access and Multi-Institution Live Data"
+git commit -m "UNIHUB V1.1.1 - Secure Access and Multi-Institution Live Data"
 git branch -M main
 git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
@@ -214,7 +211,7 @@ Giữ file Excel gốc/xuất kết quả đang dùng trước khi nâng cấp. 
 | Không thấy quyền quản trị tổng        | Tạo profile qua Auth rồi chạy lệnh bootstrap SQL đúng email           |
 | Không gửi được email/reset            | Kiểm tra SMTP, rate limit, Site URL, Redirect URL và email template   |
 | Không lưu nguồn được                  | Kiểm tra migration, service key, encryption key và thông báo ánh xạ   |
-| Host bị chặn                          | Thêm hostname chính xác vào allowlist đúng loại API/DB; redeploy      |
+| Host bị chặn                          | Thêm hostname trong app → Trường → Nguồn dữ liệu → Host được phép; không cần redeploy      |
 | Nguồn nội bộ không truy cập được      | Kiểm tra mạng/cầu nối được cấp, không chỉ thêm allowlist              |
 | Giải mã secret lỗi                    | Khôi phục đúng encryption key hoặc nhập lại credentials               |
 | API trả 401/403                       | Kiểm tra token/tài khoản nguồn; quyền UNIHUB không tự cấp quyền nguồn |
@@ -224,3 +221,15 @@ Giữ file Excel gốc/xuất kết quả đang dùng trước khi nâng cấp. 
 Cấu trúc: app/[unit]/ là workspace; app/api/ là backend; components/ là UI; lib/server/ giữ xác thực/adapter; supabase/migrations/ giữ SQL; tests/ và scripts/qa-live-server.ts chỉ phục vụ kiểm tra.
 
 Bản kế tiếp: **V1.2.0 — Advanced Student Search & Export**, bộ lọc AND/OR theo nhóm, nhiều giá trị, khoảng ngày/số, dán nhiều mã, quản lý trường và xuất linh hoạt. Gửi ZIP mới nhất này khi tiếp tục nâng cấp.
+
+## Cấu hình host/database hoàn toàn trên app (V1.1.1)
+
+1. Quản trị tổng mở block trường → Nguồn dữ liệu → **Host được phép**. Chọn API hoặc Database, nhập hostname/IP không kèm giao thức/cổng/path. Cho phép mạng nội bộ chỉ khi có nhu cầu và đường mạng được cấp. HTTP chỉ được phép khi bật tùy chọn này cho chính host đó; nguồn công khai nên dùng HTTPS.
+2. Chọn **Thêm nguồn**: API nhập Base URL/endpoint/token; database nhập hostname, port, database, schema/view, tài khoản, mật khẩu, TLS và mapping. Lưu rồi kiểm tra kết nối.
+3. Lặp lại cho trường khác. Host và cấu hình tách theo đơn vị; nguồn và secret vẫn được lưu/mã hóa như V1.1.0. Quản trị đơn vị xem danh sách host và cấu hình nguồn trong phạm vi được cấp; chỉ quản trị tổng thêm/thu hồi host.
+4. Các biến cũ `UNIHUB_ALLOWED_API_HOSTS`, `UNIHUB_ALLOWED_DB_HOSTS`, `UNIHUB_ALLOW_PRIVATE_HOSTS` không còn được đọc, có thể xóa khỏi Vercel. Host cũ không tự nhập từ env: cần thêm lại trong app sau migration trước khi dùng nguồn cũ. Thay đổi host có hiệu lực cho request đọc/kiểm tra mới, không hủy snapshot đã tải hoặc request đang chạy.
+5. Env Vercel chỉ giữ kết nối nền tảng Supabase/Auth, khóa service-role, khóa mã hóa, URL UNIHUB và bật/tắt demo. Không điền database/password của trường vào env.
+
+Cho phép host trong app không làm Vercel tự truy cập được mạng LAN của trường. Trường dùng database nội bộ cần API/cầu nối hoặc đường mạng do đơn vị cấp. Không có quyền eOffice không đồng nghĩa được quyền database.
+
+Kiểm tra HTTP sau production build: `npm run test:http` (cần cổng 3120/3133 trống, dùng fixture hư cấu cục bộ).

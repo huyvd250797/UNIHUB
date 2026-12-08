@@ -1,6 +1,7 @@
 import { fields, emptyStudent, type Student } from "../student";
 import { type SourceConfig, type SourceInput } from "../portal";
 import {
+  type HostRule,
   AppError,
   assertAllowedHost,
   safeIdentifier,
@@ -117,12 +118,14 @@ async function apiPage(
   offset: number,
   limit: number,
   pageIndex = 0,
+  rules: HostRule[] = [],
 ) {
   const base = new URL(c.baseUrl);
+  const hostRule = await assertAllowedHost(base.hostname, "api", rules);
   if (
     base.protocol !== "https:" &&
     !(
-      process.env.UNIHUB_ALLOW_PRIVATE_HOSTS === "true" &&
+      hostRule.allow_private &&
       base.protocol === "http:"
     )
   )
@@ -142,7 +145,6 @@ async function apiPage(
       400,
       "Endpoint phải là đường dẫn bắt đầu bằng /, không chứa tham số hoặc URL khác.",
     );
-  await assertAllowedHost(base.hostname, "api");
   const url = new URL(
     base.origin + base.pathname.replace(/\/$/, "") + c.endpoint,
   );
@@ -215,9 +217,9 @@ async function apiPage(
     throw new AppError(422, "Tổng số bản ghi API không hợp lệ.");
   return { rows: items, total };
 }
-async function databaseSession(source: StoredSource, secret: Credentials) {
+async function databaseSession(source: StoredSource, secret: Credentials, rules: HostRule[]) {
   const c = source.config;
-  await assertAllowedHost(c.host, "db");
+  await assertAllowedHost(c.host, "db", rules);
   if (!c.database || !secret.username || !secret.password)
     throw new AppError(
       400,
@@ -325,11 +327,12 @@ export async function readSource(
   source: StoredSource,
   secret: Credentials,
   preview = false,
+  rules: HostRule[] = [],
 ): Promise<Student[]> {
   validateMapping(source.config, source.kind);
   let db: Awaited<ReturnType<typeof databaseSession>> | undefined;
   try {
-    if (source.kind !== "api") db = await databaseSession(source, secret);
+    if (source.kind !== "api") db = await databaseSession(source, secret, rules);
     const rows: Student[] = [];
     const ids = new Set<string>();
     let offset = 0;
@@ -345,7 +348,7 @@ export async function readSource(
         );
       const batch =
         source.kind === "api"
-          ? await apiPage(source.config, secret, offset, pageSize, pageIndex)
+          ? await apiPage(source.config, secret, offset, pageSize, pageIndex, rules)
           : { rows: await db!.batch(offset, pageSize), total: undefined };
       if (batch.total !== undefined && !preview) {
         if (expectedTotal === undefined) expectedTotal = batch.total;
