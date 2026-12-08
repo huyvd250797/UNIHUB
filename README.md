@@ -1,1 +1,226 @@
-# UNIHUB
+# UNIHUB V1.1.0 — Secure Access & Multi-Institution Live Data
+
+Cổng dữ liệu & báo cáo đa đơn vị. Nâng cấp từ source V1.0.0 Boss cung cấp, đổi nhận diện toàn bộ sang UNIHUB; giữ tra cứu, hồ sơ, nhập/xuất Excel, PC/mobile và sáng/tối/hệ thống.
+
+## 1. Kết quả của phiên bản
+
+- Trang chủ hiển thị block các đơn vị được cấp quyền. Tạo EPU, DNTU hoặc đơn vị khác một lần, lưu lâu dài trong Supabase rồi chuyển workspace trên cùng domain.
+- Mỗi đơn vị có mã, tên, slug, logo HTTPS, màu, trạng thái hoạt động và bật/tắt Sinh viên.
+- Đăng nhập, đăng xuất, khôi phục/đặt mật khẩu, mời tài khoản. Cookie phiên HttpOnly; backend xác minh tài khoản bằng Supabase Auth.
+- Quản trị tổng, quản trị đơn vị, người khai thác; quyền xuất cấp riêng cho người khai thác. Quyền quản trị đơn vị bao gồm quyền xuất. Quyền ở V1.1.0 theo đơn vị/vai trò, chưa chia theo từng lớp hoặc từng cột.
+- Lưu nhiều nguồn API/database cho một đơn vị; chọn một nguồn chính của Sinh viên. Tài khoản/token/mật khẩu nguồn mã hóa AES-256-GCM với khóa chỉ có ở backend; UI không đọc lại secret.
+- REST JSON: Base URL, endpoint GET, items/total path, Bearer/API key header/Basic/không xác thực, phân trang page/offset/không phân trang.
+- PostgreSQL, SQL Server, MySQL: host/port/database, tài khoản chỉ đọc, TLS, schema/view báo cáo. Chỉ tạo SELECT với định danh kiểm tra và tham số phân trang; không nhận SQL tự do.
+- Ánh xạ 16 trường chuẩn, ghép họ đệm + tên và thêm trường mở rộng; kiểm tra kết nối, xem trước tối đa 5 hồ sơ, lưu trạng thái/lỗi/thời điểm kiểm tra.
+- Dashboard/tra cứu/hồ sơ dùng dữ liệu nguồn chính; lỗi không thay bằng dữ liệu demo. Xuất dữ liệu thật kiểm tra lại quyền và lấy lại dữ liệu ở backend trước khi tạo file.
+- Chuyển đơn vị/tài khoản xóa dữ liệu, bộ lọc, lựa chọn và lịch sử tải lại file trong bộ nhớ để tránh lẫn dữ liệu.
+- Nhật ký cấu hình, đọc dữ liệu và yêu cầu xuất được lưu dài hạn. Lịch sử tải lại file vẫn chỉ tối đa 10 file trong RAM của phiên, tách với nhật ký.
+
+## 2. Phân biệt chế độ thật và minh họa
+
+Khi chưa cấu hình backend, trang chủ hiển thị thông tin thiết lập. Nếu không đặt biến demo và chưa có Supabase URL, ứng dụng cho phép mở khu vực minh họa riêng `/demo-epu` (96 hồ sơ hư cấu) và `/demo-dntu` (32 hồ sơ khác). Cờ demo không tạo tài khoản hay bỏ qua kiểm tra của các API thật.
+
+Khi triển khai thật, đặt `NEXT_PUBLIC_UNIHUB_ENABLE_DEMO=false`. EPU/DNTU thật không được tạo tự động; quản trị tổng tự thêm và cấu hình. Không đưa dữ liệu trường vào public/ hoặc mã nguồn. Chưa cấu hình nguồn thì ghi Chưa kết nối, không tạo dữ liệu giả.
+
+Thông tin đơn vị, thành viên, nguồn mã hóa và nhật ký lưu ở Supabase. Dữ liệu sinh viên được lấy theo yêu cầu, không tự sao chép toàn bộ vào Supabase. Excel nhập vẫn chỉ trong RAM của workspace hiện tại và không gửi server; reload/đóng trang/chuyển đơn vị sẽ mất nguồn Excel trong phiên. Cần giữ file gốc.
+
+## 3. Kiến trúc và yêu cầu
+
+- Node **24.x**, npm theo Node, Next.js **16.5.1**, React **19.3.1**; phiên bản cụ thể các dependency nằm trong package-lock.json.
+- Vercel chạy website và API Node.js. Supabase dùng cho Auth và kho cấu hình/nhật ký PostgreSQL.
+- `lib/server/` giữ code khóa đặc quyền, mã hóa, quyền và adapter. Các client admin chỉ tồn tại phía server. Các bảng cấu hình dùng tiền tố `unihub_`.
+- RLS cho dữ liệu ứng dụng; authenticated chỉ được SELECT các bảng cho phép theo policy. Nguồn/kết nối và mọi thao tác ghi đi qua backend kiểm tra quyền; bảng nguồn không được cấp quyền trực tiếp cho anon/authenticated.
+- SQL migration là thay đổi tăng dần, không xóa/reset dữ liệu. Không chạy migration UNIHUB lên database sinh viên của trường.
+- Font Be Vietnam Pro tự lưu trữ, có giấy phép OFL trong public/fonts. Source giữ riêng module, bộ lọc, Excel và adapter để bổ sung phân hệ sau này.
+
+## 4. Chạy local ngay
+
+Giải nén, mở terminal tại thư mục `UNIHUB` chứa package.json:
+
+```bash
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+
+Mở http://127.0.0.1:3000. Khi không có cấu hình Supabase sẽ chỉ có thiết lập/minh họa. Để chủ động bật minh họa, tạo `.env.local` với `NEXT_PUBLIC_UNIHUB_ENABLE_DEMO=true`; không dùng cờ này như tài khoản test cho nguồn thật.
+
+Muốn dùng backend thật, tạo `.env.local` từ `.env.example` và cấu hình phần tiếp theo. Không commit file secret. Lưu ý: sao chép `.env.example` nguyên trạng có cờ demo=false sẽ ẩn demo cho đến khi bật lại hoặc thiết lập backend.
+
+## 5. Tạo Supabase và chạy migration
+
+1. Tạo/chọn dự án Supabase được phép dùng cho UNIHUB. Vào SQL Editor, chạy **supabase/migrations/001_unihub_multi_institution.sql** hoặc file TXT migration gửi riêng. Chạy trước deploy/source V1.1.0.
+2. Migration tạo profiles, institutions, memberships, sources, audit log; RLS, hàm lưu nguồn nguyên tử, hàm tìm tài khoản theo email và trigger profile từ Auth. Không chèn EPU/DNTU thật hoặc tài khoản mặc định.
+3. Vào Authentication → Users, tạo tài khoản quản trị đầu tiên và xác nhận email bằng cơ chế của Supabase. Trigger tạo profile; các user cũ được bổ sung profile khi chạy migration.
+4. Cấp quản trị tổng bằng SQL Editor, thay email đúng của Boss:
+
+```sql
+update public.unihub_profiles
+set is_global_admin = true
+where email = 'YOUR_ADMIN_EMAIL';
+```
+
+5. Kiểm tra tài khoản đã có đúng một dòng profile và `is_global_admin=true`. Quyền này không được lấy từ user metadata hay form đăng ký công khai.
+6. Không cần tự tạo policy cấp ghi cho authenticated. Làm như vậy có thể phá vỡ mô hình kiểm soát quyền ở backend.
+
+## 6. Biến môi trường
+
+| Biến                           | Nơi lấy / ý nghĩa                                                                                       | Phạm vi                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| NEXT_PUBLIC_SUPABASE_URL       | Project Settings → API, URL Supabase                                                                    | Public configuration                    |
+| NEXT_PUBLIC_SUPABASE_ANON_KEY  | Publishable/anon key của cùng dự án                                                                     | Public key, không phải service key      |
+| SUPABASE_SERVICE_ROLE_KEY      | Service role key trong API settings, chỉ backend                                                        | Secret                                  |
+| UNIHUB_ENCRYPTION_KEY          | 32 byte ngẫu nhiên, mã hóa base64                                                                       | Secret, giữ ổn định giữa các lần deploy |
+| UNIHUB_APP_URL                 | Origin chính xác, ví dụ `https://your-app.vercel.app` hoặc `http://127.0.0.1:3000`, không có dấu / cuối | Backend, kiểm tra origin và callback    |
+| UNIHUB_ALLOWED_API_HOSTS       | Hostname được phép, ví dụ `api.epu.example,api.dntu.example`, không có scheme/path/port                 | Backend allowlist                       |
+| UNIHUB_ALLOWED_DB_HOSTS        | Hostname hoặc IP database được phép                                                                     | Backend allowlist                       |
+| UNIHUB_ALLOW_PRIVATE_HOSTS     | Mặc định false; chỉ bật true nếu có đường kết nối nội bộ được phê duyệt                                 | Backend                                 |
+| NEXT_PUBLIC_UNIHUB_ENABLE_DEMO | false cho vận hành; true cho khu minh họa riêng                                                         | Public configuration                    |
+
+Tạo khóa mã hóa trên máy của Boss:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Giữ khóa ở nơi an toàn và trong biến môi trường backend. Không đổi/xóa khóa tùy tiện sau khi đã lưu nguồn: secret cũ sẽ không giải mã được; cần khôi phục đúng khóa hoặc nhập lại thông tin kết nối. Không tạo service key, password database hay encryption key trong client, Git hoặc localStorage.
+
+Preview và Production cần `UNIHUB_APP_URL` đúng URL của môi trường tương ứng. Thay biến môi trường trên Vercel cần redeploy. Danh sách host được thiết lập khi thêm kết nối mới; chuyển giữa các trường đã lưu không cần sửa cấu hình.
+
+## 7. Cấu hình email và khôi phục mật khẩu
+
+Trong Supabase Authentication → URL Configuration, đặt Site URL trùng UNIHUB_APP_URL và cho phép redirect `/auth/confirm` của domain/local tương ứng. Cấu hình SMTP của đơn vị nếu cần gửi thư thực tế, kiểm tra giới hạn gửi của dịch vụ.
+
+Với email template dạng token hash, URL nút trong **Reset Password**:
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery"
+  >Đặt mật khẩu mới</a
+>
+```
+
+Với **Invite User**, dùng `type=invite` thay cho recovery. Callback chỉ chuyển đến trang nội bộ đặt mật khẩu, không chấp nhận URL đích tùy ý. Có hỗ trợ exchange code PKCE ở callback khi Supabase trả code.
+
+Quản trị tổng mời tài khoản tại `/admin`; sau đó vào Quản trị đơn vị → Thành viên để cấp quyền theo email. Bản này không có form đăng ký công khai. Thành viên tự dùng Quên mật khẩu khi cần. Gửi email thật và callback trên domain thật cần được kiểm tra sau deploy; môi trường xây dựng chưa có tài khoản SMTP/Supabase của Boss.
+
+## 8. Cấu hình các trường và nguồn dữ liệu
+
+### Tạo đơn vị
+
+Đăng nhập quản trị tổng → Quản lý → Thêm đơn vị → mã EPU, slug epu, tên/logo/màu → bật Sinh viên → Lưu. Làm tương tự DNTU. Dữ liệu lưu ở Supabase, tồn tại qua logout/login và reload. Đường dẫn ví dụ:
+
+- `/`: danh sách trường được cấp quyền.
+- `/epu`: danh mục phân hệ EPU.
+- `/epu/students/search`: tra cứu EPU.
+- `/epu/sources`: cấu hình nguồn EPU, chỉ quản trị.
+- `/epu/settings`: nhận diện/thành viên/nhật ký EPU.
+- `/dntu/...`: cấu hình và dữ liệu riêng DNTU.
+
+API dùng **UUID đơn vị**, ví dụ `/api/institutions/{UUID}/students`; backend không tin rằng đổi slug/UUID là có quyền.
+
+### REST API JSON
+
+Nhập Base URL và endpoint GET của API được phép; không phải URL trang đăng nhập HTML. Chọn cách xác thực, thông tin bí mật, đường dẫn danh sách JSON (ví dụ `data.items`, hoặc trống nếu là mảng gốc), đường dẫn tổng số dòng và cách phân trang.
+
+Ví dụ JSON nguồn:
+
+```json
+{
+  "data": [
+    {
+      "student_code": "00123456",
+      "full_name": "Nguyễn Minh An",
+      "class_name": "CNTT26A1"
+    }
+  ],
+  "total": 1
+}
+```
+
+Ánh xạ code → student_code, fullName → full_name, className → class_name. Cấu hình các trường khác theo JSON thực tế. API page/offset dùng tên tham số do Boss cấu hình; phải trả danh sách ổn định, không trùng mã. Khi total có, số dòng cuối phải khớp; không được trả một trang rồi coi là đầy đủ. API không có total được đọc tiếp đến trang rỗng. API không phân trang phải trả đủ danh sách.
+
+Hỗ trợ Bearer token tĩnh, API key trong header, Basic hoặc không xác thực; chưa có OAuth tự làm mới token, GraphQL, cookie đăng nhập eOffice hay scraping HTML. API bắt buộc HTTPS, trừ trường hợp HTTP nội bộ được bật chủ động và host đã được cho phép; không theo redirect sang host khác. Endpoint không nhận URL khác hoặc query string bí mật.
+
+### Database chỉ đọc
+
+Chọn PostgreSQL / SQL Server / MySQL, nhập host/port/database và tài khoản được cấp riêng. Khuyến nghị view báo cáo một dòng cho mỗi sinh viên, có mã duy nhất. Nhập schema và view (MySQL dùng view trong database đã cấu hình). Tên schema/view/cột dùng chữ ASCII, số và dấu gạch dưới; nếu nguồn dùng tên phức tạp, tạo view alias phù hợp ở phía đơn vị.
+
+Không dán SQL hoặc connection string vào trường host. PostgreSQL/MySQL dùng transaction read-only; tất cả adapter chỉ tạo SELECT với định danh kiểm tra. Tuy vậy tài khoản ở nguồn vẫn cần được DBA giới hạn quyền đọc đúng view; ứng dụng không thay thế phân quyền database.
+
+TLS mặc định bật, không bỏ qua chứng chỉ sai. Nguồn nội bộ phải có đường mạng/cầu nối/API được đơn vị cho phép; allowlist không tự tạo VPN hoặc làm Vercel truy cập được LAN. Nếu chứng chỉ nội bộ chưa được tin cậy, cần giải quyết ở tầng kết nối được quản trị thay vì coi là đã kết nối.
+
+### Lưu, kiểm tra và nguồn chính
+
+Chọn Ánh xạ dữ liệu, điền cột hoặc đường dẫn JSON. Bắt buộc mã + họ tên hoặc mã + họ đệm + tên. Nhập cột mở rộng phân cách bằng dấu phẩy. Lưu xong chọn Kiểm tra & xem trước: tối đa 5 hồ sơ đã ánh xạ. Nguồn đầu tiên tự thành nguồn chính; khi chuyển nguồn chính việc cập nhật là nguyên tử trong một đơn vị, không tác động đơn vị khác.
+
+Thông tin xác thực đã lưu không được điền ngược vào form. Để trống để giữ; nhập giá trị mới để thay. Đổi loại nguồn cần nhập lại credentials phù hợp. Sửa cấu hình sẽ xóa trạng thái kiểm tra cũ và dữ liệu phiên; kiểm tra lại trước khi khai thác.
+
+## 9. Dữ liệu thật, giới hạn và xuất Excel
+
+V1.1.0 giữ giới hạn nền tảng **20.000 hồ sơ/lần lấy**. Backend đọc phân trang từ nguồn và chỉ trả snapshot đầy đủ trong giới hạn; bảng/dashboard lọc, phân trang trong snapshot đã nhận. Đây chưa phải giao diện truy vấn server từng trang cho dữ liệu không giới hạn. Quá giới hạn, nguồn lặp trang, tổng không khớp, lỗi quyền/TLS hoặc timeout thì báo lỗi; không trả một phần như toàn bộ dữ liệu.
+
+Một trang API tối đa 8 MB, mỗi lần gọi timeout 10 giây, vòng lấy nguồn có giới hạn thời gian khoảng 40 giây. Các route đọc/xuất đặt maxDuration 60 giây, vẫn phụ thuộc giới hạn gói Vercel và đường mạng thực tế. Nguồn lớn/chậm cần giới hạn view/endpoint hoặc phát triển tiếp cơ chế truy vấn quy mô lớn.
+
+Trước khi xuất nguồn thật, backend kiểm tra lại quyền và lấy snapshot mới; số liệu có thể đổi nếu nguồn đã cập nhật sau lần xem trước. Filter áp dụng cùng hàm chuẩn của danh sách. Sinh viên đã chọn có thể gồm các dòng đang bị ẩn bởi bộ lọc mới; kiểm tra phạm vi trước xuất. Mã/điện thoại ghi dạng văn bản, chuỗi bắt đầu = không thành công thức. Thứ tự cột theo cấu hình; thứ tự dòng theo nguồn.
+
+Với Excel nhập, yêu cầu xuất chỉ gửi nhật ký số lượng/cột để kiểm tra quyền, không tải nội dung Excel lên server. File tạo trong tab hiện tại; chưa có job xuất chạy nền khi đóng tab. Mẫu báo cáo cá nhân và thống kê tùy chỉnh vẫn theo roadmap V1.4/V1.3.
+
+## 10. Kiểm tra source
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run start -- --hostname 127.0.0.1
+```
+
+Chạy kiểm tra trình duyệt:
+
+```bash
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+Nếu đã có Chromium, đặt `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` phù hợp máy. Playwright tự chạy hai production server: 3100 (setup/demo) và 3120 (Supabase HTTP contract fixture ở 3133). Các tài khoản/khóa trong script QA là dữ liệu thử, không được ứng dụng sử dụng và không tạo đăng nhập mặc định trong production. SQL RLS được kiểm tra bằng PostgreSQL PGlite, không chỉ kiểm tra chuỗi SQL. Chi tiết và giới hạn xác minh tại VALIDATION.md.
+
+## 11. Push GitHub và deploy Vercel
+
+Boss tự thực hiện theo phân công. Với repo mới trống, trong thư mục UNIHUB:
+
+```bash
+git init
+git add .
+git commit -m "UNIHUB V1.1.0 - Secure Access and Multi-Institution Live Data"
+git branch -M main
+git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY.git
+git push -u origin main
+```
+
+Nếu repo đã có commit/source, clone/fetch và tích hợp vào checkout trước. Không force push để xử lý fetch first. Với repo đang giữ nguyên source V1.0.0 ở root, thay thế bộ source ở cùng root và xóa các route cũ `app/students`, `app/sources` cùng file cũ theo diff; tránh để các file cũ tồn tại song song. Thư mục gốc mới là UNIHUB; nếu repo lồng thư mục, sửa Root Directory của Vercel tương ứng.
+
+Vercel → import repo → framework Next.js → Root Directory chứa package.json → Node **24.x** → Install **npm ci** → Build **npm run build** → Output Directory mặc định Next.js. Điền env theo bảng ở trên, chạy migration tại Supabase trước, rồi deploy. Không cần BLOB_READ_WRITE_TOKEN trong phiên bản này.
+
+Sau deploy: kiểm tra login/reset email, tạo EPU và DNTU, lưu/test từng nguồn thật, cấp viewer chỉ EPU, kiểm tra viewer không mở DNTU hoặc xuất khi chưa cấp quyền; đổi trường và đối chiếu mã/tổng số với nguồn. Chỉ ghi nhận kết nối thật thành công khi đã kiểm tra bằng thông tin nguồn được cấp. Chưa có URL deploy hoặc kết nối EPU/DNTU thật được kiểm chứng trong bàn giao này.
+
+## 12. Nâng cấp, khôi phục và phát triển tiếp
+
+Giữ file Excel gốc/xuất kết quả đang dùng trước khi nâng cấp. Migration không chuyển dữ liệu RAM của V1.0.0 lên server. Sao lưu Supabase và giữ khóa mã hóa ổn định. Khi rollback source, không tự xóa bảng unihub_; bản cũ không dùng chúng. Không reset database trường hoặc Supabase để nâng phiên bản.
+
+| Hiện tượng                            | Cách xử lý                                                            |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| Trang chủ hiện thiết lập              | Kiểm tra 5 biến backend bắt buộc, redeploy                            |
+| Không thấy block trường sau đăng nhập | Quản trị tổng tạo đơn vị và cấp membership; kiểm tra unit active      |
+| Không thấy quyền quản trị tổng        | Tạo profile qua Auth rồi chạy lệnh bootstrap SQL đúng email           |
+| Không gửi được email/reset            | Kiểm tra SMTP, rate limit, Site URL, Redirect URL và email template   |
+| Không lưu nguồn được                  | Kiểm tra migration, service key, encryption key và thông báo ánh xạ   |
+| Host bị chặn                          | Thêm hostname chính xác vào allowlist đúng loại API/DB; redeploy      |
+| Nguồn nội bộ không truy cập được      | Kiểm tra mạng/cầu nối được cấp, không chỉ thêm allowlist              |
+| Giải mã secret lỗi                    | Khôi phục đúng encryption key hoặc nhập lại credentials               |
+| API trả 401/403                       | Kiểm tra token/tài khoản nguồn; quyền UNIHUB không tự cấp quyền nguồn |
+| Tổng không khớp hoặc mã trùng         | Kiểm tra total path, page/offset, view một dòng/sinh viên             |
+| Excel mất sau reload/chuyển trường    | Nhập lại file gốc; đây là nguồn trong phiên, không phải lưu lâu dài   |
+
+Cấu trúc: app/[unit]/ là workspace; app/api/ là backend; components/ là UI; lib/server/ giữ xác thực/adapter; supabase/migrations/ giữ SQL; tests/ và scripts/qa-live-server.ts chỉ phục vụ kiểm tra.
+
+Bản kế tiếp: **V1.2.0 — Advanced Student Search & Export**, bộ lọc AND/OR theo nhóm, nhiều giá trị, khoảng ngày/số, dán nhiều mã, quản lý trường và xuất linh hoạt. Gửi ZIP mới nhất này khi tiếp tục nâng cấp.
