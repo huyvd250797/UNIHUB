@@ -118,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="topbar-right">
           <button className="version" onClick={() => setRelease(true)}>
-            V1.1.1<span>Multi-Institution</span>
+            V1.1.2<span>Multi-Institution</span>
           </button>
           <div className="theme-switch" aria-label="Chế độ giao diện">
             {[
@@ -323,7 +323,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </span>
-            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.1</button>
+            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.2</button>
           </footer>
         </main>
       </div>
@@ -478,7 +478,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {release && (
         <Modal
-          title="UNIHUB V1.1.1"
+          title="UNIHUB V1.1.2"
           description={RELEASE}
           onClose={() => setRelease(false)}
         >

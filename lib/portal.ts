@@ -1,5 +1,6 @@
 import { z } from "zod";
-export const RELEASE = "In-App Connection Configuration";
+import { websiteSchema } from "./website";
+export const RELEASE = "Website Sources & eOffice Student Connector";
 export type Institution = {
   id: string;
   slug: string;
@@ -105,6 +106,7 @@ export const institutionSchema = z
   .strict();
 export const sourceConfigSchema = z
   .object({
+    website: websiteSchema.default(() => websiteSchema.parse({})),
     baseUrl: z.string().max(500).default(""),
     endpoint: z.string().max(300).default("/students"),
     itemsPath: z.string().max(100).default("data"),
@@ -138,7 +140,7 @@ export type SourceConfig = z.infer<typeof sourceConfigSchema>;
 export const sourceSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
-    kind: z.enum(["api", "postgres", "mssql", "mysql"]),
+    kind: z.enum(["website", "api", "postgres", "mssql", "mysql"]),
     enabled: z.boolean(),
     is_primary: z.boolean(),
     config: sourceConfigSchema,
@@ -152,11 +154,66 @@ export const sourceSchema = z
       .optional(),
   })
   .strict()
-  .superRefine((data,ctx)=>{
-    if(data.kind==='api'){
-      if(data.config.baseUrl){try{const url=new URL(data.config.baseUrl);if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)ctx.addIssue({code:'custom',path:['config','baseUrl'],message:'Base URL không chứa tài khoản, mật khẩu, query hoặc fragment. Dùng trường xác thực riêng.'});}catch{ctx.addIssue({code:'custom',path:['config','baseUrl'],message:'Base URL không hợp lệ.'});}}
-      if(!data.config.endpoint.startsWith('/')||data.config.endpoint.startsWith('//')||/[?#]/.test(data.config.endpoint))ctx.addIssue({code:'custom',path:['config','endpoint'],message:'Endpoint chỉ là đường dẫn bắt đầu bằng /, không có URL hoặc query string.'});
-    }else if(/[\s/@?#]/.test(data.config.host))ctx.addIssue({code:'custom',path:['config','host'],message:'Host không chứa URL, đường dẫn hoặc thông tin xác thực.'});
+  .superRefine((data, ctx) => {
+    if (data.kind === "api" || data.kind === "website") {
+      if (
+        data.kind === "website" &&
+        (!data.config.baseUrl ||
+          (() => {
+            try {
+              return new URL(data.config.baseUrl).pathname !== "/";
+            } catch {
+              return true;
+            }
+          })())
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["config", "baseUrl"],
+          message:
+            "Website cần địa chỉ gốc hợp lệ, không gồm đường dẫn màn hình.",
+        });
+      if (data.config.baseUrl) {
+        try {
+          const url = new URL(data.config.baseUrl);
+          if (
+            !["https:", "http:"].includes(url.protocol) ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash
+          )
+            ctx.addIssue({
+              code: "custom",
+              path: ["config", "baseUrl"],
+              message:
+                "Base URL không chứa tài khoản, mật khẩu, query hoặc fragment. Dùng trường xác thực riêng.",
+            });
+        } catch {
+          ctx.addIssue({
+            code: "custom",
+            path: ["config", "baseUrl"],
+            message: "Base URL không hợp lệ.",
+          });
+        }
+      }
+      if (
+        !data.config.endpoint.startsWith("/") ||
+        data.config.endpoint.startsWith("//") ||
+        /[?#]/.test(data.config.endpoint)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["config", "endpoint"],
+          message:
+            "Endpoint chỉ là đường dẫn bắt đầu bằng /, không có URL hoặc query string.",
+        });
+    } else if (/[\s/@?#]/.test(data.config.host))
+      ctx.addIssue({
+        code: "custom",
+        path: ["config", "host"],
+        message: "Host không chứa URL, đường dẫn hoặc thông tin xác thực.",
+      });
   });
 export type SourceInput = z.infer<typeof sourceSchema>;
 export type SourcePublic = {

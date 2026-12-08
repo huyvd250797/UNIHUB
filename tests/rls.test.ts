@@ -125,15 +125,72 @@ test("primary-source save is atomic and never changes another institution", asyn
 });
 
 test("host migration is repeatable and direct access cannot change connection permissions", async () => {
- const db=await fixtureDatabase();
- try {
-  await db.exec(readFileSync("supabase/migrations/002_in_app_host_rules.sql","utf8"));
-  await db.exec(`set role service_role`);
-  await db.query(`insert into unihub_host_rules(institution_id,kind,hostname) values($1,'db','db.school.example')`,[epu]);
-  const rules=await db.query(`select * from unihub_host_rules where institution_id=$1`,[dntu]);
-  assert.equal(rules.rows.length,0);
-  await db.exec(`set role authenticated;select set_config('request.jwt.claim.sub','${admin}',false)`);
-  await assert.rejects(()=>db.query("select * from unihub_host_rules"),/permission denied/);
-  await assert.rejects(()=>db.query("update unihub_host_rules set allow_private=true"),/permission denied/);
- } finally {await db.close();}
+  const db = await fixtureDatabase();
+  try {
+    await db.exec(
+      readFileSync("supabase/migrations/002_in_app_host_rules.sql", "utf8"),
+    );
+    await db.exec(`set role service_role`);
+    await db.query(
+      `insert into unihub_host_rules(institution_id,kind,hostname) values($1,'db','db.school.example')`,
+      [epu],
+    );
+    const rules = await db.query(
+      `select * from unihub_host_rules where institution_id=$1`,
+      [dntu],
+    );
+    assert.equal(rules.rows.length, 0);
+    await db.exec(
+      `set role authenticated;select set_config('request.jwt.claim.sub','${admin}',false)`,
+    );
+    await assert.rejects(
+      () => db.query("select * from unihub_host_rules"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      () => db.query("update unihub_host_rules set allow_private=true"),
+      /permission denied/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("website session migration preserves sources and denies direct cookie reads", async () => {
+  const db = await fixtureDatabase();
+  try {
+    await db.exec(
+      readFileSync("supabase/migrations/003_website_sources.sql", "utf8"),
+    );
+    await db.query(
+      `insert into unihub_sources(id,institution_id,name,kind) values('77777777-7777-4777-8777-777777777777',$1,'Web','website')`,
+      [epu],
+    );
+    const first = await db.query<{ lease: string }>(
+      "select unihub_website_lease($1,$2) as lease",
+      ["77777777-7777-4777-8777-777777777777", epu],
+    );
+    assert.ok(first.rows[0].lease);
+    const second = await db.query<{ lease: string | null }>(
+      "select unihub_website_lease($1,$2) as lease",
+      ["77777777-7777-4777-8777-777777777777", epu],
+    );
+    assert.equal(second.rows[0].lease, null);
+    const cross = await db.query<{ lease: string | null }>(
+      "select unihub_website_lease($1,$2) as lease",
+      ["77777777-7777-4777-8777-777777777777", dntu],
+    );
+    assert.equal(cross.rows[0].lease, null);
+    await db.exec("set role authenticated");
+    await assert.rejects(
+      () => db.query("select * from unihub_website_sessions"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      () => db.query("update unihub_website_sessions set session_cipher=$$x$$"),
+      /permission denied/,
+    );
+  } finally {
+    await db.close();
+  }
 });

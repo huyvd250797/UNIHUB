@@ -16,6 +16,7 @@ export type StoredSource = {
   is_primary: boolean;
   config: SourceConfig;
   secret_cipher: string | null;
+  last_status?: string;
 };
 export type Credentials = {
   username?: string;
@@ -78,12 +79,12 @@ export function validateMapping(
   const allowed = new Set<string>(fields.map((f) => f.key));
   for (const k of Object.keys(config.mapping))
     if (!allowed.has(k)) throw new AppError(400, "Trường chuẩn không hợp lệ.");
-  if (kind !== "api")
+  if (kind !== "api" && kind !== "website")
     for (const v of [...Object.values(config.mapping), ...config.extraColumns])
       safeIdentifier(v);
 }
 export function databaseQuery(
-  kind: Exclude<SourceInput["kind"], "api">,
+  kind: Exclude<SourceInput["kind"], "api" | "website">,
   c: SourceConfig,
   offset: number,
   limit: number,
@@ -124,10 +125,7 @@ async function apiPage(
   const hostRule = await assertAllowedHost(base.hostname, "api", rules);
   if (
     base.protocol !== "https:" &&
-    !(
-      hostRule.allow_private &&
-      base.protocol === "http:"
-    )
+    !(hostRule.allow_private && base.protocol === "http:")
   )
     throw new AppError(400, "API phải dùng HTTPS.");
   if (base.username || base.password || base.search || base.hash)
@@ -217,7 +215,11 @@ async function apiPage(
     throw new AppError(422, "Tổng số bản ghi API không hợp lệ.");
   return { rows: items, total };
 }
-async function databaseSession(source: StoredSource, secret: Credentials, rules: HostRule[]) {
+async function databaseSession(
+  source: StoredSource,
+  secret: Credentials,
+  rules: HostRule[],
+) {
   const c = source.config;
   await assertAllowedHost(c.host, "db", rules);
   if (!c.database || !secret.username || !secret.password)
@@ -329,10 +331,16 @@ export async function readSource(
   preview = false,
   rules: HostRule[] = [],
 ): Promise<Student[]> {
+  if (source.kind === "website")
+    throw new AppError(
+      409,
+      "Nguồn Website dùng tra cứu tại nguồn. Mở Tra cứu hồ sơ; không tải toàn bộ vào dashboard.",
+    );
   validateMapping(source.config, source.kind);
   let db: Awaited<ReturnType<typeof databaseSession>> | undefined;
   try {
-    if (source.kind !== "api") db = await databaseSession(source, secret, rules);
+    if (source.kind !== "api")
+      db = await databaseSession(source, secret, rules);
     const rows: Student[] = [];
     const ids = new Set<string>();
     let offset = 0;
@@ -348,7 +356,14 @@ export async function readSource(
         );
       const batch =
         source.kind === "api"
-          ? await apiPage(source.config, secret, offset, pageSize, pageIndex, rules)
+          ? await apiPage(
+              source.config,
+              secret,
+              offset,
+              pageSize,
+              pageIndex,
+              rules,
+            )
           : { rows: await db!.batch(offset, pageSize), total: undefined };
       if (batch.total !== undefined && !preview) {
         if (expectedTotal === undefined) expectedTotal = batch.total;

@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteLookup } from "@/components/website-lookup";
 import { useState, useEffect } from "react";
 import Link from "@/components/unit-link";
 import {
@@ -46,6 +47,7 @@ export default function Lookup() {
   useEffect(() => {
     setPage(1);
   }, [filters, pageSize]);
+  if (source.kind === "website") return <WebsiteLookup />;
   const filtered = sortStudents(
     filterStudents(students, filters),
     sort.key,

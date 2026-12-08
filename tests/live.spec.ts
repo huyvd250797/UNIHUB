@@ -31,6 +31,7 @@ test("authenticated configuration persists across login; encrypted sources, real
   await page.goto("/epu/sources");
   await page.getByRole("button", { name: "Thêm nguồn", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Loại nguồn",{exact:true}).selectOption("api");
   await dialog
     .getByLabel("Tên nguồn *", { exact: true })
     .fill("EPU REST fixture");

@@ -1,3 +1,13 @@
+# V1.1.2 — Website Sources & eOffice Student Connector
+
+- Nguồn Website mặc định trong form thêm nguồn, địa chỉ gốc + username/password và đường dẫn màn hình Sinh viên tách riêng, bật/tắt và nguồn chính.
+- Connector form MVC, hidden CSRF, cookie jar cùng origin, cơ chế PMTEncryptData dựa trên trang login EPU công khai; kiểm tra màn hình thật sau login, không coi 200 là thành công.
+- Phiên mã hóa ở Supabase, ràng buộc đơn vị/nguồn; lease database ngăn đăng nhập đồng thời. Phiên hết hạn được làm mới có giới hạn; lỗi xác thực được giữ để không tự thử mật khẩu liên tục. Không tự thay thế phiên thiết bị khác, không vượt CAPTCHA/OTP/SSO.
+- Nhận diện Kendo khai báo đơn giản hoặc profile request JSON do quản trị cấu hình; danh mục select/JSON GET; bộ lọc tại nguồn, phân trang server, xem hồ sơ và endpoint chi tiết tùy chọn.
+- Xuất đủ kết quả theo bộ lọc đã áp dụng; giữ số 0 đầu, chọn cột; chặn thiếu dòng/lặp mã/tổng thay đổi/timeout. Dashboard Website chuyển hướng tới tra cứu thay vì đếm một trang là toàn bộ.
+- Migration 003 là thay đổi mới duy nhất từ V1.1.1. API/database/Excel cũ được giữ.
+- Trạng thái: source kiểm thử bằng fixture cục bộ; chưa nghiệm thu endpoint/bộ lọc/dữ liệu EPU sau đăng nhập vì chưa có hợp đồng request hoặc tài khoản. Không mô tả dữ liệu giả lập là dữ liệu EPU thật.
+
 # V1.1.1 — In-App Connection Configuration
 
 - Chuyển danh sách host API/database và cho phép mạng nội bộ vào giao diện từng trường; không cần đổi env hoặc redeploy khi thêm host.

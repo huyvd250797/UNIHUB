@@ -3927,3 +3927,8 @@ html[data-theme="dark"] .icon-tile:not(.blue) {
 .host-policy > p { color: var(--text-muted); line-height: 1.7; }
 .host-policy-form { display: grid; grid-template-columns: 140px minmax(180px, 1fr) minmax(180px, 1fr) auto; gap: 12px; align-items: end; margin: 20px 0; }
 @media(max-width: 800px) { .host-policy-form { grid-template-columns: 1fr; } .host-policy { padding: 18px; } }
+.website-advanced { margin: 24px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.website-advanced summary { cursor: pointer; font-weight: 600; }
+.website-advanced textarea { width: 100%; resize: vertical; font-family: monospace; }
+.website-search .editor-grid { margin: 20px 0; }
+.website-search .results-toolbar { flex-wrap: wrap; }

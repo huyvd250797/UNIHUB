@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { WebsiteEditor } from "./website-editor";
+import { sourceConfigSchema } from "@/lib/portal";
 import { Modal, Toggle, Badge } from "./ui";
 import {
   defaultSource,
@@ -29,10 +31,14 @@ export function SourceEditor({
           kind: initial.kind,
           enabled: initial.enabled,
           is_primary: initial.is_primary,
-          config: initial.config,
+          config: sourceConfigSchema.parse(initial.config),
           secret: {},
         }
-      : defaultSource(),
+      : {
+          ...defaultSource(),
+          kind: "website",
+          config: { ...defaultSource().config, mapping: {} },
+        },
   );
   const [extraText, setExtraText] = useState(
     initial?.config.extraColumns.join(", ") || "",
@@ -81,6 +87,18 @@ export function SourceEditor({
       setBusy(false);
     }
   };
+  if (form.kind === "website")
+    return (
+      <WebsiteEditor
+        form={form}
+        setForm={setForm}
+        initial={initial}
+        institutionId={institutionId}
+        demo={demo}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    );
   return (
     <Modal
       title={initial ? "Chỉnh sửa nguồn dữ liệu" : "Thêm nguồn dữ liệu"}
@@ -132,6 +150,7 @@ export function SourceEditor({
                         secret: {},
                         config: {
                           ...config,
+                          ...(kind === "website" ? { mapping: {} } : {}),
                           port:
                             kind === "mssql"
                               ? 1433
@@ -143,6 +162,7 @@ export function SourceEditor({
                       });
                     }}
                   >
+                    <option value="website">Website · eOffice EPU</option>
                     <option value="api">REST API · JSON</option>
                     <option value="mssql">SQL Server</option>
                     <option value="postgres">PostgreSQL</option>

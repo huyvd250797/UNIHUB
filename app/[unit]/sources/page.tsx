@@ -30,6 +30,7 @@ export default function Sources() {
   );
   const [busy, setBusy] = useState("");
   const [preview, setPreview] = useState<Student[] | null>(null);
+  const [websiteMessage, setWebsiteMessage] = useState("");
   const [reset, setReset] = useState(false);
   const load = useCallback(async () => {
     if (!unit || unit.demo || !isManager) return;
@@ -55,15 +56,16 @@ export default function Sources() {
         description="Liên hệ quản trị đơn vị để thay đổi kết nối."
       />
     );
-  const test = async (source: SourcePublic) => {
+  const test = async (source: SourcePublic, reconnect = false) => {
     setBusy(source.id);
     setError("");
     try {
       const result = await api(
         `/api/institutions/${unit.id}/sources/${source.id}/test`,
-        { method: "POST", body: "{}" },
+        { method: "POST", body: JSON.stringify({ reconnect }) },
       );
-      setPreview(result.preview);
+      if (result.mode === "website") setWebsiteMessage(result.message);
+      else setPreview(result.preview);
       await load();
       await portal.refresh();
     } catch (e) {
@@ -112,7 +114,18 @@ export default function Sources() {
         Một đơn vị có thể lưu nhiều nguồn. Nguồn chính cung cấp dữ liệu cho Sinh
         viên. Sau khi lưu, kiểm tra kết nối và ánh xạ trước khi khai thác.
       </div>
-      {!unit.demo && <HostPolicy key={unit.id} institutionId={unit.id} canEdit={!!portal.context.user?.global_admin} />}
+      {!unit.demo && (
+        <HostPolicy
+          key={unit.id}
+          institutionId={unit.id}
+          canEdit={!!portal.context.user?.global_admin}
+        />
+      )}
+      {websiteMessage && (
+        <div className="notice" role="status">
+          {websiteMessage}
+        </div>
+      )}
       {error && (
         <p className="error-banner" role="alert">
           {error}
@@ -125,7 +138,11 @@ export default function Sources() {
           {sources.map((s) => (
             <section className="panel source-card" key={s.id}>
               <span className="icon-tile blue">
-                {s.kind === "api" ? <Plug size={24} /> : <Database size={24} />}
+                {["api", "website"].includes(s.kind) ? (
+                  <Plug size={24} />
+                ) : (
+                  <Database size={24} />
+                )}
               </span>
               <h2>{s.name}</h2>
               <div className="source-badges">
@@ -145,19 +162,25 @@ export default function Sources() {
                     ? "Tạm ngừng"
                     : s.last_status === "connected"
                       ? "Đã kiểm tra"
-                      : s.last_status === "error"
-                        ? "Kết nối lỗi"
-                        : "Chưa kiểm tra"}
+                      : s.last_status === "needs_auth"
+                        ? "Cần xác thực lại"
+                        : s.last_status === "mapping_required"
+                          ? "Chờ ánh xạ màn hình"
+                          : s.last_status === "error"
+                            ? "Kết nối lỗi"
+                            : "Chưa kiểm tra"}
                 </Badge>
               </div>
               <p>
-                {s.kind === "api"
-                  ? "REST API"
-                  : s.kind === "mssql"
-                    ? "SQL Server"
-                    : s.kind === "postgres"
-                      ? "PostgreSQL"
-                      : "MySQL"}{" "}
+                {s.kind === "website"
+                  ? "Website · eOffice EPU"
+                  : s.kind === "api"
+                    ? "REST API"
+                    : s.kind === "mssql"
+                      ? "SQL Server"
+                      : s.kind === "postgres"
+                        ? "PostgreSQL"
+                        : "MySQL"}{" "}
                 ·{" "}
                 {s.has_secret
                   ? "Đã lưu xác thực"
@@ -170,6 +193,11 @@ export default function Sources() {
                 </small>
               )}
               {s.last_error && <p className="form-error">{s.last_error}</p>}
+              {s.kind === "website" && (
+                <p className="muted">
+                  Màn hình: {s.config.website?.screenPath}
+                </p>
+              )}
               <div className="row-actions">
                 <button className="button" onClick={() => setEditor(s)}>
                   <Settings2 size={15} />
@@ -184,8 +212,21 @@ export default function Sources() {
                     size={15}
                     className={busy === s.id ? "spin" : ""}
                   />
-                  {busy === s.id ? "Đang kiểm tra…" : "Kiểm tra & xem trước"}
+                  {busy === s.id
+                    ? "Đang kiểm tra…"
+                    : s.kind === "website"
+                      ? "Kiểm tra kết nối"
+                      : "Kiểm tra & xem trước"}
                 </button>
+                {s.kind === "website" && (
+                  <button
+                    className="button"
+                    disabled={!!busy}
+                    onClick={() => void test(s, true)}
+                  >
+                    Kết nối lại
+                  </button>
+                )}
               </div>
             </section>
           ))}

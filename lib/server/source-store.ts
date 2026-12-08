@@ -17,7 +17,9 @@ export async function saveSource(
   input: unknown,
 ) {
   const data = sourceSchema.parse(input);
-  validateMapping(data.config, data.kind);
+  if (data.kind !== "website") validateMapping(data.config, data.kind);
+  else if (Object.keys(data.config.mapping).length)
+    validateMapping(data.config, "api");
   if (data.is_primary && !data.enabled)
     throw new AppError(400, "Nguồn chính phải đang được bật.");
   const { data: existing, error } = await a.admin
@@ -47,6 +49,8 @@ export async function saveSource(
       400,
       "Khi đổi loại nguồn, cần nhập lại thông tin xác thực.",
     );
+  if (data.kind === "website" && (!merged.username || !merged.password))
+    throw new AppError(400, "Cần username và password cho nguồn Website.");
   if (Object.keys(merged).length || changingKind)
     cipher = seal(merged, `${a.unit.id}:${id}`);
   const { data: records, error: countError } = await a.admin
@@ -66,6 +70,14 @@ export async function saveSource(
   if (saved.error?.code === "23505")
     throw new AppError(409, "Tên nguồn đã tồn tại trong đơn vị.");
   dbCheck(saved.error);
+  if (data.kind === "website" || existing?.kind === "website") {
+    const cleared = await a.admin
+      .from("unihub_website_sessions")
+      .delete()
+      .eq("source_id", id)
+      .eq("institution_id", a.unit.id);
+    dbCheck(cleared.error);
+  }
   return { ok: true, id };
 }
 export async function sourceById(
@@ -101,6 +113,13 @@ export async function primaryStudents(
     );
   if (!data.enabled) throw new AppError(409, "Nguồn chính đang tạm ngừng.");
   const source = data as StoredSource;
+  if (source.kind === "website")
+    return {
+      students: [],
+      source: { id: source.id, name: source.name, kind: source.kind },
+      fetchedAt: new Date().toISOString(),
+      mode: "website" as const,
+    };
   try {
     const students = await readSource(
       source,
@@ -143,7 +162,10 @@ export async function primaryStudents(
 }
 
 export async function hostRules(a: Awaited<ReturnType<typeof authorize>>) {
-  const { data, error } = await a.admin.from("unihub_host_rules").select("kind,hostname,allow_private").eq("institution_id", a.unit.id);
+  const { data, error } = await a.admin
+    .from("unihub_host_rules")
+    .select("kind,hostname,allow_private")
+    .eq("institution_id", a.unit.id);
   dbCheck(error);
   return data || [];
 }

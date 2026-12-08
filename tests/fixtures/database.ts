@@ -16,7 +16,12 @@ export async function fixtureDatabase() {
       "utf8",
     ),
   );
-  await db.exec(readFileSync("supabase/migrations/002_in_app_host_rules.sql", "utf8"));
+  await db.exec(
+    readFileSync("supabase/migrations/002_in_app_host_rules.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/003_website_sources.sql", "utf8"),
+  );
   await db.query(
     `insert into auth.users(id,email) values($1,'admin@fixture.example'),($2,'viewer@fixture.example'),($3,'manager@fixture.example')`,
     [admin, viewer, manager],

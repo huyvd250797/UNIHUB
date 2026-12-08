@@ -29,7 +29,7 @@ export type ExportRecord = {
   blob: Blob;
 };
 type Source = {
-  kind: "demo" | "excel" | "live" | "unconfigured";
+  kind: "demo" | "excel" | "live" | "website" | "unconfigured";
   name: string;
   fetchedAt?: string;
 };
@@ -73,13 +73,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 function demoRows(slug?: string) {
   const rows = makeDemo();
   return slug === "demo-dntu"
-    ? rows
-        .slice(0, 32)
-        .map((s, i) => ({
-          ...s,
-          code: `DNTU${String(i + 1).padStart(5, "0")}`,
-          className: `DNTU-${s.className}`,
-        }))
+    ? rows.slice(0, 32).map((s, i) => ({
+        ...s,
+        code: `DNTU${String(i + 1).padStart(5, "0")}`,
+        className: `DNTU-${s.className}`,
+      }))
     : rows;
 }
 function ScopedWorkspace({
@@ -140,6 +138,7 @@ function ScopedWorkspace({
       const result = await api<{
         students: Student[];
         source: { name: string };
+        mode?: "website";
         fetchedAt: string;
       }>(`/api/institutions/${unit.id}/students`, {
         signal: controller.signal,
@@ -147,7 +146,7 @@ function ScopedWorkspace({
       if (version !== revision.current || controller.signal.aborted) return;
       setStudents(result.students);
       setSource({
-        kind: "live",
+        kind: result.mode === "website" ? "website" : "live",
         name: result.source.name,
         fetchedAt: result.fetchedAt,
       });

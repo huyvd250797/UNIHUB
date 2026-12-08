@@ -1,54 +1,43 @@
-# Xác minh UNIHUB V1.1.1
+# Xác minh UNIHUB V1.1.2 — Website Sources & eOffice Student Connector
 
-Ngày: 08/12/2026. Kiểm tra tại môi trường xây dựng; chưa triển khai GitHub/Vercel và chưa nghiệm thu với hệ thống trường thật.
+Ngày 08/12/2026. Kiểm tra source tại môi trường xây dựng, không phải nghiệm thu production của EPU.
 
-| Kiểm tra | Kết quả |
-| --- | --- |
-| TypeScript — `npm run typecheck` | PASS |
-| Dữ liệu, bảo mật và migration — `npm test` | 15/15 PASS |
-| Production — `npm run build` | PASS, Next.js 16.5.1, Node.js 24 |
-| Trình duyệt trên production server — `npm run test:e2e` | 9 luồng hồi quy PASS; luồng host mới PASS sau bổ sung accessible label cho select |
-| Render desktop/mobile | Đã xem màn hình danh sách đơn vị và form cấu hình nguồn; kiểm tra viewport 390px, theme, menu và modal |
-| Dependency — `npm audit --omit=dev` | 0 high/critical; 5 moderate trong chuỗi phụ thuộc ExcelJS |
-| Nguồn thật / Supabase cloud / SMTP | Chưa kiểm chứng vì chưa có cấu hình, tài khoản hoặc kết nối được cấp |
+## Kết quả và bằng chứng
 
-## 15 kiểm tra dữ liệu và bảo mật
+- `npm run typecheck`: PASS.
+- `npm test`: 19/19 PASS. Gồm 7 kiểm tra dữ liệu/Excel, 5 kiểm tra bảo mật/SQL/REST, 4 kiểm tra migration/RLS bằng PostgreSQL WASM (PGlite) và 3 kiểm tra Website.
+- `npm run build`: PASS, Next.js 16.5.1, React 19.3.1, Node 24.x.
+- Trình duyệt: 10 luồng hồi quy PASS trong lần chạy toàn bộ; luồng Website mới PASS khi chạy lại sau chỉnh locator đóng modal (phân biệt nút Đóng header/footer). Tổng 11 luồng đã qua. Đã xem ảnh nguồn desktop và tra cứu mobile 390px, không tràn ngang toàn trang.
+- `npm run test:http`: PASS kiểm tra Auth, phân quyền, host scope, thu hồi/cấp lại và REST tại production server thử nghiệm.
+- Trình duyệt: Chromium 143 headless, Playwright theo lockfile. Dùng production Next + Supabase HTTP contract fixture tại 3120/3133 và demo tại 3100; kết quả chạy cuối ghi bên dưới.
+- `npm audit --omit=dev`: 0 high/critical, 5 moderate thuộc chuỗi phụ thuộc ExcelJS như baseline. Không bỏ qua lỗi build/test để làm xanh báo cáo.
 
-- 7 kiểm tra nền tảng: ánh xạ Khoa/Khóa; tìm kiếm không dấu và lọc; ghép họ tên, giữ mã có số 0 và cột mở rộng; chặn mã trùng/thiếu tên/ánh xạ trùng; thống kê thiếu thông tin; xuất đủ dữ liệu, giữ chuỗi công thức thành text; chặn header trùng, công thức chưa có kết quả và file quá giới hạn.
-- 3 kiểm tra chạy migration SQL thực tế bằng PostgreSQL WASM (PGlite): RLS phân tách đơn vị, không tự nâng quyền hoặc đọc trực tiếp nguồn; RPC lưu nguồn chính nguyên tử và từ chối nguồn thuộc đơn vị khác; migration host 002 chạy lại được và chặn truy cập trực tiếp bảng host.
-- 5 kiểm tra bảo mật/adapter: cấu hình URL/host; mã hóa AES-GCM và ràng buộc đơn vị/nguồn; Origin/allowlist/địa chỉ riêng; SQL identifier và tham số; REST HTTP phân trang có/không có tổng, mã lặp, vượt giới hạn và lỗi xác thực.
+## Các kiểm tra Website
 
-## 10 kiểm tra trình duyệt
+- Đường dẫn nội bộ từ chối URL khác domain, traversal, query/fragment và tham số bộ lọc trùng trường hệ thống.
+- Nhận diện Kendo declarative transport.read; điều kiện từ control.val(); mapping cột, danh mục select; trường hợp không đủ thông tin giữ trạng thái cần ánh xạ. Không eval script website.
+- HTTP portal MVC hư cấu kiểm tra hidden CSRF, password mã hóa theo cơ chế quan sát từ trang EPU công khai, cookie jar, tái dùng phiên, filter ở nguồn, phân trang/tổng, chi tiết JSON tùy chọn. Chặn redirect domain khác, HTML lỗi bị coi là JSON, phiên hết hạn và yêu cầu xác nhận phiên ở thiết bị khác.
+- Migration 003 chạy lại được; giữ nguồn khác; không cho authenticated đọc/ghi kho cookie. Hàm lease cấp khóa theo nguồn, chặn yêu cầu thứ hai và đơn vị không khớp.
 
-- 5 luồng nền tảng trong workspace demo: tra cứu/hồ sơ/chọn cột/xuất và lịch sử; nhập Excel có tên tách và mã 0 đầu; chặn dữ liệu lỗi; menu/modal/theme mobile; trang chính và file mẫu.
-- 3 luồng dữ liệu trực tiếp bằng dịch vụ hợp đồng Supabase thử nghiệm cục bộ: đăng nhập với cookie HttpOnly; cấu hình nguồn và giữ secret phía server; lấy REST thật qua HTTP và đọc lại Excel; đổi đơn vị không lẫn dữ liệu/lịch sử; cấu hình giữ sau đăng xuất; viewer/anonymous bị chặn theo quyền; request khác Origin bị chặn.
-- 1 luồng quản trị: tạo đơn vị, thêm thành viên có sẵn, tắt module và chặn đường dẫn module đó.
+## Phân biệt fixture và EPU thật
 
-- 1 luồng host mới: quản trị tổng thêm hostname database trên giao diện, tải lại vẫn còn, trường khác không có host đó, quản trị đơn vị không được sửa, thu hồi host; viewport 390px không tràn ngang. Đã xem ảnh render desktop/mobile.
+Đã GET thành công trang login công khai `https://eoffice.epu.edu.vn/login.html` trong môi trường này. Quan sát form UserName/Password, __RequestVerificationToken, /Common/GetPrivateKey, script CryptoJS 3.1.2 PBKDF2-SHA1/AES-CBC và yêu cầu RequirePortalSessionConfirmation. Không thử username/password thật, không tự xác nhận thay phiên, không có dữ liệu sinh viên thật.
 
-Trình duyệt: Chromium 143 headless qua Playwright 1.65.2. Môi trường này dùng `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/chromium`; máy khác có thể cài Chromium bằng Playwright theo README. File xuất được đọc lại để kiểm tra nội dung. Dịch vụ Auth/metadata thử nghiệm là fixture cục bộ, không thay thế nghiệm thu Supabase cloud. RLS được kiểm tra riêng trên SQL thực tế như trên.
+GET màn hình `/QLSV/HSSV_DanhSachHoSoSinhVien` chưa xác thực chuyển về login. Boss xác nhận chưa có thông tin request. Vì vậy chưa xác minh endpoint danh sách/danh mục/chi tiết, tham số bộ lọc, response, phân trang và mapping của EPU sau đăng nhập. Fixture tái hiện giao thức được hỗ trợ để kiểm tra code; không phải bản ghi hệ thống EPU. Không kết luận connector đã plug-and-play với EPU thật.
 
-## Phạm vi chưa kiểm chứng
+## Phạm vi cần nghiệm thu tiếp
 
-- Supabase cloud Auth, SMTP/invite/reset email và migration trên dự án Supabase của Boss.
-- API eOffice/EPU/DNTU thật; các máy chủ PostgreSQL, SQL Server, MySQL thật và đường mạng từ Vercel. Adapter SQL đã kiểm tra dựng lệnh và ràng buộc, chưa có máy chủ thật để nghiệm thu kết nối.
-- Safari/iOS riêng, benchmark 20.000 hồ sơ và tải đồng thời trên production.
+- Supabase cloud Auth/SMTP/migration trên dự án Boss; Vercel production và đường mạng tới nguồn.
+- Tài khoản eOffice được quyền đọc; cấu hình/profile sau đăng nhập; so sánh bộ lọc, tổng, phân trang, địa chỉ và file xuất với eOffice.
+- Schema động nhiều endpoint, JavaScript tùy biến, danh mục phụ thuộc, bảng HTML thuần, SSO, OTP/CAPTCHA và browser automation chưa có adapter chuyên biệt.
+- Database PG/MySQL/MSSQL thật, Safari/iOS và benchmark 20.000 dòng/tải đồng thời chưa có môi trường nghiệm thu.
 
-## Giới hạn phiên bản
+## Giới hạn có chủ đích
 
-- Backend đọc các trang nguồn để tạo snapshot tối đa 20.000 hồ sơ; dashboard/bảng lọc trong snapshot. Không cung cấp UI truy vấn từng trang cho dữ liệu không giới hạn. Nguồn quá giới hạn hoặc không nhất quán trả lỗi thay vì coi dữ liệu thiếu là toàn bộ.
-- Supabase lưu cấu hình, quyền và audit; không mặc định sao chép dữ liệu sinh viên. Excel nhập và lịch sử 10 file tải gần nhất ở RAM trong phiên; xuất file cần tab đang mở, chưa có job nền/storage bền vững.
-- REST sử dụng credential tĩnh; không tự đăng nhập trang HTML, scraping eOffice hoặc refresh OAuth. URL login không phải endpoint dữ liệu.
-- SQL cần tài khoản chỉ đọc và view một dòng/sinh viên. Tài khoản eOffice không có quyền không tự có quyền database; cần thông tin truy cập được đơn vị cấp riêng.
-- Phân hệ ngoài Sinh viên, báo cáo tùy chỉnh, lưu mẫu dài hạn, dữ liệu một–nhiều và quyền theo lớp/cột giữ ở roadmap.
-- Source ZIP chỉ chứa cấu hình mẫu rỗng và tài khoản fixture hư cấu cho kiểm thử; không chứa credential trường thật.
-
-## Dependency review
-
-5 cảnh báo moderate còn lại thuộc chuỗi Node archiver/archiver-utils/zip-stream/glob của ExcelJS, tương tự baseline. Ứng dụng dùng bundle trình duyệt ExcelJS để xử lý file; không ép nâng phụ thuộc khác major khi chưa kiểm chứng tương thích. Không có cảnh báo high/critical tại lần kiểm tra này.
-
-## Kiểm tra HTTP chính sách host mới
-
-`npm run test:http` PASS trên production Next với fixture Supabase cục bộ: cookie login; anonymous/viewer/manager không tự cấp host; scope theo trường; nguồn REST đọc được 27 hồ sơ; thu hồi host khiến kiểm tra nguồn bị chặn ngay; cấp lại trên app đọc được; hostname database được lưu mà không dùng env host. SQL migration và RLS vẫn kiểm tra riêng bằng PGlite. Đây không phải kết nối Supabase cloud hoặc database trường thật.
-
-V1.1.1 vẫn cần migration 002 trước khi dùng. Không có bước tự chuyển host từ env cũ: quản trị tổng thêm host được cấp trong app. Khi thu hồi, snapshot đã tải trong phiên và request đang chạy không bị hủy.
+- Website tìm kiếm server từng trang; dashboard không tính thống kê toàn trường từ trang hiện tại. API/database cũ vẫn snapshot tối đa 20.000 hồ sơ.
+- Export Website lấy lại bộ lọc đã tìm, tối đa 20.000 dòng và vòng đọc khoảng 40 giây; đọc chi tiết từng hồ sơ có thể cần giảm phạm vi. Nếu tổng thay đổi/thiếu dòng/lặp mã/timeout thì không tạo file. Không có worker nền; tab cần mở.
+- Hồ sơ dùng dữ liệu danh sách, hoặc endpoint JSON chi tiết khi quản trị khai báo. Chưa có endpoint thật thì để trống trường nguồn không trả; không tự suy đoán.
+- Cache cookie mã hóa 15 phút, kiểm tra màn hình ở mỗi request. Có lease nguồn 120 giây nếu request chết; yêu cầu đồng thời nhận thông báo thử lại. Lỗi xác thực giữ needs_auth tới khi quản trị cập nhật nguồn hoặc Kết nối lại, tránh thử mật khẩu liên tục.
+- Nhiều người dùng chung nguồn cùng mang quyền của tài khoản eOffice đã cấu hình; quyền UNIHUB theo đơn vị, chưa theo lớp/cột. Nên có tài khoản tích hợp chỉ đọc riêng.
+- File/lịch sử tải và Excel nhập ở RAM; Supabase lưu cấu hình/quyền/nhật ký/session mã hóa, không lưu bản sao sinh viên lâu dài.
+- ZIP không có secret hoặc cookie thật; tài khoản trong fixture là hư cấu và không được tạo ở production.

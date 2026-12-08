@@ -1,5 +1,11 @@
 // Test-only Supabase HTTP contract fixture. Never imported by application routes.
 // Uses fake accounts/keys, local in-memory data, and an isolated loopback server.
+import {
+  loginHtml,
+  screenHtml,
+  rows as websiteRows,
+} from "../tests/fixtures/website";
+import { epuPassword } from "../lib/server/website-client";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { randomUUID, createHmac } from "node:crypto";
@@ -65,10 +71,18 @@ const tables: Record<string, any[]> = {
       can_export: true,
     },
   ],
-  unihub_host_rules: [unitA,unitB].map(institution_id=>({institution_id,kind:"api",hostname:"127.0.0.1",allow_private:true})),
+  unihub_host_rules: [unitA, unitB].map((institution_id) => ({
+    institution_id,
+    kind: "api",
+    hostname: "127.0.0.1",
+    allow_private: true,
+  })),
+  unihub_website_sessions: [],
   unihub_sources: [],
   unihub_audit_log: [],
 };
+let portalMode = "normal",
+  portalLogins = 0;
 const sessions = new Map<string, any>();
 const serviceKey = "qa-service-only-key";
 const publicKey = "qa-publishable-key";
@@ -114,8 +128,96 @@ const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const part of req) chunks.push(part);
     const body = chunks.length
-      ? JSON.parse(Buffer.concat(chunks).toString())
+      ? req.headers["content-type"]?.includes(
+          "application/x-www-form-urlencoded",
+        )
+        ? Object.fromEntries(
+            new URLSearchParams(Buffer.concat(chunks).toString()),
+          )
+        : JSON.parse(Buffer.concat(chunks).toString())
       : {};
+    if (url.pathname === "/__portal_mode") {
+      portalMode = body.mode || "normal";
+      send({ ok: true });
+      return;
+    }
+    if (url.pathname === "/__portal_logins") {
+      send({ count: portalLogins });
+      return;
+    }
+    if (url.pathname === "/Common/GetPrivateKey") {
+      send("fixture-private");
+      return;
+    }
+    const html = (text: string) => {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(text);
+    };
+    if (url.pathname === "/login.html" && req.method === "GET") {
+      html(loginHtml);
+      return;
+    }
+    if (url.pathname === "/login.html") {
+      portalLogins++;
+      if (portalMode === "confirm") {
+        send({
+          RequirePortalSessionConfirmation: true,
+          PendingKey: "fixture-only",
+        });
+        return;
+      }
+      if (
+        body.__RequestVerificationToken !== "fixture-csrf" ||
+        body.Password !== epuPassword("fixture-password", "fixture-private")
+      ) {
+        send({ Errors: { Password: ["Invalid"] } });
+        return;
+      }
+      res.setHeader("Set-Cookie", "portal=fixture-session; HttpOnly; Path=/");
+      send({ Success: true });
+      return;
+    }
+    if (
+      url.pathname === "/QLSV/HSSV_DanhSachHoSoSinhVien" ||
+      url.pathname === "/web/read"
+    ) {
+      if (
+        !req.headers.cookie?.includes("portal=fixture-session") ||
+        portalMode === "expired"
+      ) {
+        html(loginHtml);
+        return;
+      }
+      if (url.pathname.includes("HSSV_")) {
+        html(screenHtml);
+        return;
+      }
+      if (portalMode === "html") {
+        html("<h1>Error</h1>");
+        return;
+      }
+      if (body.__RequestVerificationToken !== "fixture-csrf") {
+        send({}, 403);
+        return;
+      }
+      const filtered = websiteRows.filter(
+        (s) =>
+          (!body.faculty || s.faculty === body.faculty) &&
+          (!body.query ||
+            s.student_code.includes(body.query) ||
+            s.full_name.includes(body.query)),
+      );
+      const page = Number(body.page),
+        size = Number(body.pageSize);
+      send({
+        Data:
+          portalMode === "repeat"
+            ? filtered.slice(0, size)
+            : filtered.slice((page - 1) * size, page * size),
+        Total: filtered.length,
+      });
+      return;
+    }
     if (url.pathname === "/health") {
       send({ ok: true });
       return;
@@ -204,6 +306,28 @@ const server = createServer(async (req, res) => {
         return;
       }
       const fn = url.pathname.split("/").at(-1);
+      if (fn === "unihub_website_lease") {
+        const table = tables.unihub_website_sessions;
+        let row = table.find((r) => r.source_id === body.p_source);
+        if (row?.lease_until && Date.parse(row.lease_until) > Date.now()) {
+          send(null);
+          return;
+        }
+        const lease = randomUUID();
+        if (!row) {
+          row = {
+            source_id: body.p_source,
+            institution_id: body.p_unit,
+            session_cipher: "",
+            expires_at: new Date().toISOString(),
+          };
+          table.push(row);
+        }
+        row.lease_id = lease;
+        row.lease_until = new Date(Date.now() + 120000).toISOString();
+        send(lease);
+        return;
+      }
       if (fn === "unihub_user_by_email") {
         send(
           users.find(
@@ -289,7 +413,11 @@ const server = createServer(async (req, res) => {
         const keys =
           table === "unihub_memberships"
             ? ["institution_id", "user_id"]
-            : table === "unihub_host_rules" ? ["institution_id","kind","hostname"] : ["id"];
+            : table === "unihub_website_sessions"
+              ? ["source_id"]
+              : table === "unihub_host_rules"
+                ? ["institution_id", "kind", "hostname"]
+                : ["id"];
         const old = req.headers.prefer?.includes("merge-duplicates")
           ? tables[table].find((r) => keys.every((k) => r[k] === data[k]))
           : null;

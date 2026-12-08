@@ -1,13 +1,37 @@
 import { authorize, audit, dbCheck } from "@/lib/server/supabase";
-import { route } from "@/lib/server/http";
+import { websiteMetadata, resetWebsite } from "@/lib/server/website-store";
+import { route, body } from "@/lib/server/http";
 import { sourceById, hostRules } from "@/lib/server/source-store";
 import { readSource } from "@/lib/server/connectors";
 import { unseal, AppError } from "@/lib/server/security";
 export const maxDuration = 60;
-export const POST = route(async (_, context) => {
+export const POST = route(async (request, context) => {
   const { id, sourceId } = await context.params;
   const a = await authorize(id, "manage");
   const source = await sourceById(a, sourceId);
+  if (source.kind === "website") {
+    const input = await body(request);
+    if (input?.reconnect === true) {
+      await resetWebsite(a, source);
+      source.last_status = "unconfigured";
+    }
+    const metadata = await websiteMetadata(a, source);
+    const result = await a.admin
+      .from("unihub_sources")
+      .update({
+        last_status: metadata.ready ? "connected" : "mapping_required",
+        last_checked_at: metadata.fetchedAt,
+        last_error: metadata.ready ? null : metadata.message,
+      })
+      .eq("id", sourceId)
+      .eq("institution_id", id);
+    dbCheck(result.error);
+    await audit(a, id, "website.tested", {
+      source_id: sourceId,
+      ready: metadata.ready,
+    });
+    return { ...metadata, preview: [], checkedAt: metadata.fetchedAt };
+  }
   try {
     const preview = await readSource(
       source,
