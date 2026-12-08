@@ -1,17 +1,18 @@
 import { cellValue, fields, type ColumnKey } from "../student";
 import { createHash } from "node:crypto";
 import { authorize, dbCheck } from "./supabase";
-import { hostRules, sourceById } from "./source-store";
+import { sourceById } from "./source-store";
 import { AppError, seal, unseal } from "./security";
 import {
   WebsiteClient,
   WebsiteAuthError,
-  discoverProfile,
+  inspectScreen,
   filterDefinitions,
   websitePage,
   websiteDetail,
   inferredMapping,
 } from "./website-client";
+import { ZodError } from "zod";
 import { websiteSchema } from "../website";
 import type { StoredSource, Credentials } from "./connectors";
 type Access = Awaited<ReturnType<typeof authorize>>;
@@ -98,9 +99,22 @@ export async function openWebsite(a: Access, source: StoredSource) {
         session.session_cipher,
         context,
       );
-      if (saved.fingerprint === fingerprint) cookies = saved.cookies;
+      const { gridId, filterMode, ...legacyWebsite } = source.config.website;
+      const legacyFingerprint = createHash("sha256")
+        .update(
+          JSON.stringify({ ...source.config, website: legacyWebsite }) +
+            (source.secret_cipher || ""),
+        )
+        .digest("hex");
+      if (
+        saved.fingerprint === fingerprint ||
+        (!gridId &&
+          filterMode === "auto" &&
+          saved.fingerprint === legacyFingerprint)
+      )
+        cookies = saved.cookies;
     }
-    const client = new WebsiteClient(source, await hostRules(a), cookies);
+    const client = new WebsiteClient(source, cookies);
     const save = async () => {
       const result = await a.admin.from("unihub_website_sessions").upsert(
         {
@@ -134,6 +148,28 @@ export async function openWebsite(a: Access, source: StoredSource) {
           .eq("id", source.id)
           .eq("institution_id", a.unit.id);
       }
+      if (!(e instanceof WebsiteAuthError)) {
+        const message =
+          e instanceof AppError
+            ? e.message
+            : e instanceof ZodError
+              ? "Ánh xạ màn hình chưa hợp lệ. Quản trị kiểm tra cấu hình bộ lọc/request."
+              : "Không xử lý được màn hình nguồn. Kiểm tra kết nối và ánh xạ.";
+        await a.admin
+          .from("unihub_sources")
+          .update({
+            last_status:
+              e instanceof ZodError ||
+              (e instanceof AppError && e.status === 422)
+                ? "mapping_required"
+                : "error",
+            last_error: message,
+            last_checked_at: new Date().toISOString(),
+          })
+          .eq("id", source.id)
+          .eq("institution_id", a.unit.id);
+        if (e instanceof ZodError) throw new AppError(422, message);
+      }
       throw e;
     };
     try {
@@ -158,8 +194,21 @@ export async function openWebsite(a: Access, source: StoredSource) {
           ),
         );
       await save();
-      const p = websiteSchema.parse(discoverProfile(html, config.website));
-      return { source, client, html, profile: p, save, fail, close };
+      const inspection = inspectScreen(html, config.website);
+      const mapping = Object.keys(config.mapping).length
+        ? config.mapping
+        : inspection.mapping;
+      source = { ...source, config: { ...config, mapping } };
+      return {
+        source,
+        client,
+        html,
+        profile: inspection.profile,
+        inspection,
+        save,
+        fail,
+        close,
+      };
     } catch (e) {
       return await fail(e);
     }
@@ -171,25 +220,44 @@ export async function openWebsite(a: Access, source: StoredSource) {
 export async function websiteMetadata(a: Access, source: StoredSource) {
   const w = await openWebsite(a, source);
   try {
-    const filters = await filterDefinitions(w.client, w.html, w.profile);
+    const filters = w.inspection.issues.length
+      ? []
+      : await filterDefinitions(w.client, w.html, w.profile);
     await w.save();
-    const mapping = Object.keys(source.config.mapping).length
-      ? source.config.mapping
-      : inferredMapping(w.html);
+    const mapping = w.source.config.mapping;
     const ready =
+      !w.inspection.issues.length &&
       !!w.profile.dataPath &&
       !!mapping.code &&
       !!(mapping.fullName || (mapping.lastName && mapping.firstName));
+    const message = ready
+      ? "Đã mở màn hình và nhận diện request/bộ lọc. Cần đối chiếu kết quả nguồn để nghiệm thu dữ liệu."
+      : w.inspection.issues.join(" ") ||
+        "Đã mở màn hình; chưa đủ ánh xạ request hoặc trường sinh viên. Quản trị cần hoàn thiện ánh xạ kỹ thuật.";
+    const status = await a.admin
+      .from("unihub_sources")
+      .update({
+        last_status: ready ? "connected" : "mapping_required",
+        last_error: ready ? null : message,
+        last_checked_at: new Date().toISOString(),
+      })
+      .eq("id", source.id)
+      .eq("institution_id", a.unit.id);
+    dbCheck(status.error);
     return {
       detailAvailable: !!w.profile.detailPath,
       mode: "website" as const,
       source: { id: source.id, name: source.name },
       screenPath: w.profile.screenPath,
       filters,
+      discovery: {
+        gridId: w.inspection.gridId,
+        filterCount: w.profile.filters.length,
+        filterOrigin: w.inspection.filterOrigin,
+        issues: w.inspection.issues,
+      },
       ready,
-      message: ready
-        ? "Đã mở màn hình. Kiểm tra kết quả với eOffice trước khi nghiệm thu."
-        : "Đã mở màn hình; chưa đủ ánh xạ request hoặc trường sinh viên. Quản trị cần hoàn thiện ánh xạ kỹ thuật.",
+      message,
       fetchedAt: new Date().toISOString(),
     };
   } catch (e) {
@@ -207,11 +275,12 @@ export async function queryWebsite(
 ) {
   const w = await openWebsite(a, source);
   try {
+    requireScreenMapping(w);
     const result = await websitePage(
       w.client,
       w.html,
       w.profile,
-      source.config,
+      w.source.config,
       filters,
       page,
       pageSize,
@@ -232,6 +301,7 @@ export async function exportWebsite(
 ) {
   const w = await openWebsite(a, source);
   try {
+    requireScreenMapping(w);
     const started = Date.now(),
       rows: Awaited<ReturnType<typeof websitePage>>["students"] = [],
       ids = new Set<string>();
@@ -246,7 +316,7 @@ export async function exportWebsite(
         w.client,
         w.html,
         w.profile,
-        source.config,
+        w.source.config,
         filters,
         page,
         100,
@@ -278,7 +348,7 @@ export async function exportWebsite(
             w.client,
             w.html,
             w.profile,
-            source.config,
+            w.source.config,
             student.code,
           );
           student = {
@@ -322,11 +392,12 @@ export async function detailWebsite(
 ) {
   const w = await openWebsite(a, source);
   try {
+    requireScreenMapping(w);
     const result = await websiteDetail(
       w.client,
       w.html,
       w.profile,
-      source.config,
+      w.source.config,
       code,
     );
     await w.save();
@@ -336,4 +407,9 @@ export async function detailWebsite(
   } finally {
     await w.close();
   }
+}
+
+function requireScreenMapping(w: Awaited<ReturnType<typeof openWebsite>>) {
+  if (w.inspection.issues.length)
+    throw new AppError(422, w.inspection.issues.join(" "));
 }

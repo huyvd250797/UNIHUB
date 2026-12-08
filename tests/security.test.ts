@@ -6,13 +6,18 @@ import {
   unseal,
   isPrivateAddress,
   assertOrigin,
-  assertAllowedHost,
+  assertSourceHost,
 } from "../lib/server/security";
-import { defaultSource,sourceSchema } from "../lib/portal";
-test('source schema refuses secrets embedded in unencrypted URL or host fields',()=>{
- const source=defaultSource();source.config.baseUrl='https://user:password@example.com';assert.equal(sourceSchema.safeParse(source).success,false);
- source.config.baseUrl='https://example.com?key=secret';assert.equal(sourceSchema.safeParse(source).success,false);
- source.kind='postgres';source.config.host='user:pass@database.example';assert.equal(sourceSchema.safeParse(source).success,false);
+import { defaultSource, sourceSchema } from "../lib/portal";
+test("source schema refuses secrets embedded in unencrypted URL or host fields", () => {
+  const source = defaultSource();
+  source.config.baseUrl = "https://user:password@example.com";
+  assert.equal(sourceSchema.safeParse(source).success, false);
+  source.config.baseUrl = "https://example.com?key=secret";
+  assert.equal(sourceSchema.safeParse(source).success, false);
+  source.kind = "postgres";
+  source.config.host = "user:pass@database.example";
+  assert.equal(sourceSchema.safeParse(source).success, false);
 });
 import {
   databaseQuery,
@@ -29,7 +34,7 @@ test("secrets are encrypted, randomized and bound to institution/source", () => 
   assert.throws(() => unseal(cipher, "dntu:source"));
   assert.throws(() => unseal(cipher + "bad", "epu:source"));
 });
-test("host and origin restrictions reject arbitrary/internal destinations", async () => {
+test("automatic source validation accepts private database addresses and rejects system destinations", async () => {
   process.env.UNIHUB_APP_URL = "https://unihub.example";
   assert.throws(() =>
     assertOrigin(
@@ -56,18 +61,11 @@ test("host and origin restrictions reject arbitrary/internal destinations", asyn
   ])
     assert.equal(isPrivateAddress(address), true, address);
 
-
-  await assert.rejects(() => assertAllowedHost("127.0.0.1", "api", [{kind:"api",hostname:"127.0.0.1",allow_private:false}]), /nội bộ/);
-  await assert.rejects(
-    () => assertAllowedHost("not-allowed.example", "api"),
-    /chưa được cho phép/,
-  );
-  process.env.UNIHUB_ALLOWED_API_HOSTS="127.0.0.1";
-  process.env.UNIHUB_ALLOW_PRIVATE_HOSTS="true";
-  await assert.rejects(()=>assertAllowedHost("127.0.0.1","api"), /chưa được cho phép/);
-  await assert.rejects(()=>assertAllowedHost("127.0.0.1","db",[{kind:"api",hostname:"127.0.0.1",allow_private:true}]),/chưa được cho phép/);
-  await assert.rejects(()=>assertAllowedHost("169.254.169.254","api",[{kind:"api",hostname:"169.254.169.254",allow_private:true}]),/không được phép/);
-
+  await assert.rejects(() => assertSourceHost("127.0.0.1"), /loopback/);
+  for (const host of ["169.254.169.254", "::ffff:a9fe:a9fe", "fd00:ec2::254"])
+    await assert.rejects(() => assertSourceHost(host), /không được truy cập/);
+  const address = await assertSourceHost("10.1.2.3");
+  assert.equal(address.hostname, "10.1.2.3");
 });
 test("SQL adapters quote configured identifiers and keep pagination parameters separate", () => {
   const c = defaultSource().config;
@@ -83,8 +81,7 @@ test("SQL adapters quote configured identifiers and keep pagination parameters s
   }
 });
 test("live API follows pagination, retains IDs, detects repeated pages and never returns truncated data", async () => {
-
-
+  process.env.UNIHUB_APP_URL = "http://127.0.0.1:3000";
   let mode = "normal";
   const calls: number[] = [];
   const server = createServer((req, res) => {
@@ -107,7 +104,12 @@ test("live API follows pagination, retains IDs, detects repeated pages and never
         : all.slice((page - 1) * limit, page * limit);
     res.setHeader("Content-Type", "application/json");
     res.end(
-      JSON.stringify({ data: rows, ...(mode==='no-total'?{}:{total:mode === "oversize" ? 20001 : 7}) }),
+      JSON.stringify({
+        data: rows,
+        ...(mode === "no-total"
+          ? {}
+          : { total: mode === "oversize" ? 20001 : 7 }),
+      }),
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -123,31 +125,36 @@ test("live API follows pagination, retains IDs, detects repeated pages and never
     institution_id: "epu",
     secret_cipher: null,
   };
-  const rules = [{kind:"api" as const,hostname:"127.0.0.1",allow_private:true}];
+
   try {
-    const rows = await readSource(source, { token: "fixture-token" }, false, rules);
+    const rows = await readSource(source, { token: "fixture-token" }, false);
     assert.equal(rows.length, 7);
     assert.equal(rows[0].code, "001");
     assert.deepEqual(calls, [1, 2, 3]);
-    mode='no-total';calls.length=0;assert.equal((await readSource(source,{token:'fixture-token'},false,rules)).length,7);assert.deepEqual(calls,[1,2,3,4]);
+    mode = "no-total";
+    calls.length = 0;
+    assert.equal(
+      (await readSource(source, { token: "fixture-token" }, false)).length,
+      7,
+    );
+    assert.deepEqual(calls, [1, 2, 3, 4]);
     mode = "repeat";
     await assert.rejects(
-      () => readSource(source, { token: "fixture-token" }, false, rules),
+      () => readSource(source, { token: "fixture-token" }, false),
       /lặp trang/,
     );
     mode = "oversize";
     await assert.rejects(
-      () => readSource(source, { token: "fixture-token" }, false, rules),
+      () => readSource(source, { token: "fixture-token" }, false),
       /20.000/,
     );
     mode = "normal";
     await assert.rejects(
-      () => readSource(source, { token: "incorrect" },false,rules),
+      () => readSource(source, { token: "incorrect" }, false),
       /HTTP 401/,
     );
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-  
   }
 });

@@ -1,9 +1,9 @@
+import { fetchSource } from "./source-http";
 import { fields, emptyStudent, type Student } from "../student";
 import { type SourceConfig, type SourceInput } from "../portal";
 import {
-  type HostRule,
   AppError,
-  assertAllowedHost,
+  assertSourceHost,
   safeIdentifier,
   sourceFailure,
 } from "./security";
@@ -119,13 +119,12 @@ async function apiPage(
   offset: number,
   limit: number,
   pageIndex = 0,
-  rules: HostRule[] = [],
 ) {
   const base = new URL(c.baseUrl);
-  const hostRule = await assertAllowedHost(base.hostname, "api", rules);
+  const hostRule = await assertSourceHost(base.hostname);
   if (
     base.protocol !== "https:" &&
-    !(hostRule.allow_private && base.protocol === "http:")
+    !(hostRule.allowHttp && base.protocol === "http:")
   )
     throw new AppError(400, "API phải dùng HTTPS.");
   if (base.username || base.password || base.search || base.hash)
@@ -167,10 +166,8 @@ async function apiPage(
       throw new AppError(400, "Chưa cấu hình tài khoản API.");
     headers.Authorization = `Basic ${Buffer.from(`${secret.username}:${secret.password}`).toString("base64")}`;
   }
-  const response = await fetch(url, {
+  const response = await fetchSource(url, {
     headers,
-    redirect: "error",
-    cache: "no-store",
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok)
@@ -215,13 +212,9 @@ async function apiPage(
     throw new AppError(422, "Tổng số bản ghi API không hợp lệ.");
   return { rows: items, total };
 }
-async function databaseSession(
-  source: StoredSource,
-  secret: Credentials,
-  rules: HostRule[],
-) {
+async function databaseSession(source: StoredSource, secret: Credentials) {
   const c = source.config;
-  await assertAllowedHost(c.host, "db", rules);
+  await assertSourceHost(c.host);
   if (!c.database || !secret.username || !secret.password)
     throw new AppError(
       400,
@@ -329,7 +322,6 @@ export async function readSource(
   source: StoredSource,
   secret: Credentials,
   preview = false,
-  rules: HostRule[] = [],
 ): Promise<Student[]> {
   if (source.kind === "website")
     throw new AppError(
@@ -339,8 +331,7 @@ export async function readSource(
   validateMapping(source.config, source.kind);
   let db: Awaited<ReturnType<typeof databaseSession>> | undefined;
   try {
-    if (source.kind !== "api")
-      db = await databaseSession(source, secret, rules);
+    if (source.kind !== "api") db = await databaseSession(source, secret);
     const rows: Student[] = [];
     const ids = new Set<string>();
     let offset = 0;
@@ -356,14 +347,7 @@ export async function readSource(
         );
       const batch =
         source.kind === "api"
-          ? await apiPage(
-              source.config,
-              secret,
-              offset,
-              pageSize,
-              pageIndex,
-              rules,
-            )
+          ? await apiPage(source.config, secret, offset, pageSize, pageIndex)
           : { rows: await db!.batch(offset, pageSize), total: undefined };
       if (batch.total !== undefined && !preview) {
         if (expectedTotal === undefined) expectedTotal = batch.total;

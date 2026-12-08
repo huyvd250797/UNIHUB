@@ -1,3 +1,13 @@
+# V1.1.3 — Simplified Sources & Filter Discovery Fix
+
+- Bỏ Host được phép khỏi UI/API và bỏ mọi truy vấn host-policy ở luồng nguồn; quản trị đơn vị nhập địa chỉ trực tiếp.
+- Giữ kiểm tra tự động DNS/địa chỉ hệ thống, HTTPS cho nguồn công khai, redirect cùng origin. HTTP transport ghim DNS, giữ cookie và giải nén; không tự theo redirect.
+- Sửa quét toàn HTML bằng phân tích AST cấu hình Kendo Grid và đúng data function được read tham chiếu; cột ánh xạ cùng bảng. Form/popup khác không bị gom vào bộ lọc.
+- Tự chọn bảng duy nhất có cột mã/họ tên hoặc chỉ định gridId. Mơ hồ, biểu thức động, mapping trùng và vượt phạm vi trả hướng dẫn tiếng Việt, ghi trạng thái mapping_required/error thay vì còn Chưa kiểm tra.
+- Giữ đầy đủ tối đa 128 bộ lọc đúng binding, không cắt 20 phần tử đầu. Mapping thủ công cũ giữ nguyên; filterMode manual hỗ trợ danh sách rỗng có chủ đích.
+- Không đổi schema database; không cần migration mới. Giữ bảng/migration host cũ để tương thích rollback, app không sử dụng.
+- Không xác nhận kết nối dữ liệu EPU thật; kiểm tra regression với portal cục bộ có nhiễu 45 trường popup và nhiều bảng.
+
 # V1.1.2 — Website Sources & eOffice Student Connector
 
 - Nguồn Website mặc định trong form thêm nguồn, địa chỉ gốc + username/password và đường dẫn màn hình Sinh viên tách riêng, bật/tắt và nguồn chính.

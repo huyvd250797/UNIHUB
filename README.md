@@ -1,10 +1,18 @@
-# UNIHUB V1.1.2 — Website Sources & eOffice Student Connector
+# UNIHUB V1.1.3 — Simplified Sources & Filter Discovery Fix
 
 Cổng dữ liệu & báo cáo đa đơn vị. Nâng cấp từ source V1.0.0 Boss cung cấp, đổi nhận diện toàn bộ sang UNIHUB; giữ tra cứu, hồ sơ, nhập/xuất Excel, PC/mobile và sáng/tối/hệ thống.
 
 ## Trạng thái kết nối EPU thực tế
 
-Source V1.1.2 có luồng Website chạy và kiểm thử bằng portal MVC hư cấu. Đã đọc trang đăng nhập công khai của EPU ngày 08/12/2026 và triển khai cơ chế form/CSRF/mã hóa mật khẩu quan sát được. **Chưa có tài khoản hoặc request sau đăng nhập**, nên chưa nghiệm thu endpoint, danh mục, bộ lọc và trường sinh viên của EPU thật. Không cam kết chỉ URL/user/password là mọi màn hình tự hoạt động. Khi không nhận diện đủ cấu hình, ứng dụng báo Chờ ánh xạ màn hình; quản trị hoàn thiện hồ sơ request theo dữ liệu quan sát thực tế. Không có dữ liệu EPU thật trong source.
+Source V1.1.3 có luồng Website chạy và kiểm thử bằng portal MVC hư cấu. Đã đọc trang đăng nhập công khai của EPU ngày 08/12/2026 và triển khai cơ chế form/CSRF/mã hóa mật khẩu quan sát được. **Chưa có tài khoản hoặc request sau đăng nhập**, nên chưa nghiệm thu endpoint, danh mục, bộ lọc và trường sinh viên của EPU thật. Không cam kết chỉ URL/user/password là mọi màn hình tự hoạt động. Khi không nhận diện đủ cấu hình, ứng dụng báo Chờ ánh xạ màn hình; quản trị hoàn thiện hồ sơ request theo dữ liệu quan sát thực tế. Không có dữ liệu EPU thật trong source.
+
+## V1.1.3 — Thay đổi chính
+
+- Bỏ giao diện cấp/thu hồi host và API `/hosts`. Nguồn API/Website/database kết nối trực tiếp từ địa chỉ đã lưu bởi quản trị đơn vị; không đọc bảng `unihub_host_rules` hoặc env allowlist.
+- Nhận diện bằng phân tích cú pháp JavaScript (Acorn), chỉ cấu hình Kendo Grid và `transport.read.data` gắn với bảng đó; không chạy script nguồn. Không quét các form/popup trên toàn trang để gom bộ lọc.
+- Nếu chỉ có một bảng có cột mã + họ tên sinh viên thì chọn bảng đó. Nếu còn nhiều bảng phù hợp, báo Chờ ánh xạ và cho quản trị nhập `gridId`; không đoán endpoint.
+- Giữ đầy đủ bộ lọc được ràng buộc, hỗ trợ tối đa 128 thay vì 20. Không cắt danh sách để làm kết nối thành công. Biểu thức động, tham số xung đột hoặc số lượng vượt phạm vi báo hướng dẫn tiếng Việt.
+- Giữ quyền theo đơn vị, mật khẩu/session mã hóa và cấu hình cũ. Không cần chạy migration mới từ V1.1.2; vẫn cần đã áp dụng 001/002/003 như bản nguồn.
 
 ## 1. Kết quả của phiên bản
 
@@ -87,7 +95,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 Giữ khóa ở nơi an toàn và trong biến môi trường backend. Không đổi/xóa khóa tùy tiện sau khi đã lưu nguồn: secret cũ sẽ không giải mã được; cần khôi phục đúng khóa hoặc nhập lại thông tin kết nối. Không tạo service key, password database hay encryption key trong client, Git hoặc localStorage.
 
-Preview và Production cần `UNIHUB_APP_URL` đúng URL của môi trường tương ứng. Thay biến môi trường trên Vercel cần redeploy. Danh sách host được quản trị tổng thiết lập trong app theo từng trường; chuyển giữa các trường đã lưu không cần sửa cấu hình.
+Preview và Production cần `UNIHUB_APP_URL` đúng URL của môi trường tương ứng. Thay biến môi trường trên Vercel cần redeploy. Địa chỉ nguồn được lưu trong cấu hình từng trường; không có bước cấp host và không cần thêm env nguồn khi đổi trường.
 
 ## 7. Cấu hình email và khôi phục mật khẩu
 
@@ -141,7 +149,7 @@ Ví dụ JSON nguồn:
 
 Ánh xạ code → student_code, fullName → full_name, className → class_name. Cấu hình các trường khác theo JSON thực tế. API page/offset dùng tên tham số do Boss cấu hình; phải trả danh sách ổn định, không trùng mã. Khi total có, số dòng cuối phải khớp; không được trả một trang rồi coi là đầy đủ. API không có total được đọc tiếp đến trang rỗng. API không phân trang phải trả đủ danh sách.
 
-Hỗ trợ Bearer token tĩnh, API key trong header, Basic hoặc không xác thực; adapter REST này chưa có OAuth tự làm mới token hoặc GraphQL. Đăng nhập eOffice dùng loại nguồn Website riêng. API bắt buộc HTTPS, trừ trường hợp HTTP nội bộ được bật chủ động và host đã được cho phép; không theo redirect sang host khác. Endpoint không nhận URL khác hoặc query string bí mật.
+Hỗ trợ Bearer token tĩnh, API key trong header, Basic hoặc không xác thực; adapter REST này chưa có OAuth tự làm mới token hoặc GraphQL. Đăng nhập eOffice dùng loại nguồn Website riêng. API bắt buộc HTTPS, trừ trường hợp HTTP dùng cho địa chỉ nội bộ hợp lệ; nguồn công khai cần HTTPS; không theo redirect sang host khác. Endpoint không nhận URL khác hoặc query string bí mật.
 
 ### Database chỉ đọc
 
@@ -149,7 +157,7 @@ Chọn PostgreSQL / SQL Server / MySQL, nhập host/port/database và tài kho�
 
 Không dán SQL hoặc connection string vào trường host. PostgreSQL/MySQL dùng transaction read-only; tất cả adapter chỉ tạo SELECT với định danh kiểm tra. Tuy vậy tài khoản ở nguồn vẫn cần được DBA giới hạn quyền đọc đúng view; ứng dụng không thay thế phân quyền database.
 
-TLS mặc định bật, không bỏ qua chứng chỉ sai. Nguồn nội bộ phải có đường mạng/cầu nối/API được đơn vị cho phép; allowlist không tự tạo VPN hoặc làm Vercel truy cập được LAN. Nếu chứng chỉ nội bộ chưa được tin cậy, cần giải quyết ở tầng kết nối được quản trị thay vì coi là đã kết nối.
+TLS mặc định bật, không bỏ qua chứng chỉ sai. Nguồn nội bộ phải có đường mạng/cầu nối/API được đơn vị cho phép; nhập địa chỉ không tự tạo VPN hoặc làm Vercel truy cập được LAN. Nếu chứng chỉ nội bộ chưa được tin cậy, cần giải quyết ở tầng kết nối được quản trị thay vì coi là đã kết nối.
 
 ### Lưu, kiểm tra và nguồn chính
 
@@ -194,7 +202,7 @@ Boss tự thực hiện theo phân công. Với repo mới trống, trong thư m
 ```bash
 git init
 git add .
-git commit -m "UNIHUB V1.1.2 - Website Sources and eOffice Student Connector"
+git commit -m "UNIHUB V1.1.3 - Simplified Sources and Filter Discovery Fix"
 git branch -M main
 git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
@@ -210,41 +218,39 @@ Sau deploy: kiểm tra login/reset email, tạo EPU và DNTU, lưu/test từng n
 
 Giữ file Excel gốc/xuất kết quả đang dùng trước khi nâng cấp. Migration không chuyển dữ liệu RAM của V1.0.0 lên server. Sao lưu Supabase và giữ khóa mã hóa ổn định. Khi rollback source, không tự xóa bảng unihub_; bản cũ không dùng chúng. Không reset database trường hoặc Supabase để nâng phiên bản.
 
-| Hiện tượng                            | Cách xử lý                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------- |
-| Trang chủ hiện thiết lập              | Kiểm tra 5 biến backend bắt buộc, redeploy                                            |
-| Không thấy block trường sau đăng nhập | Quản trị tổng tạo đơn vị và cấp membership; kiểm tra unit active                      |
-| Không thấy quyền quản trị tổng        | Tạo profile qua Auth rồi chạy lệnh bootstrap SQL đúng email                           |
-| Không gửi được email/reset            | Kiểm tra SMTP, rate limit, Site URL, Redirect URL và email template                   |
-| Không lưu nguồn được                  | Kiểm tra migration, service key, encryption key và thông báo ánh xạ                   |
-| Host bị chặn                          | Thêm hostname trong app → Trường → Nguồn dữ liệu → Host được phép; không cần redeploy |
-| Nguồn nội bộ không truy cập được      | Kiểm tra mạng/cầu nối được cấp, không chỉ thêm allowlist                              |
-| Giải mã secret lỗi                    | Khôi phục đúng encryption key hoặc nhập lại credentials                               |
-| API trả 401/403                       | Kiểm tra token/tài khoản nguồn; quyền UNIHUB không tự cấp quyền nguồn                 |
-| Tổng không khớp hoặc mã trùng         | Kiểm tra total path, page/offset, view một dòng/sinh viên                             |
-| Excel mất sau reload/chuyển trường    | Nhập lại file gốc; đây là nguồn trong phiên, không phải lưu lâu dài                   |
+| Hiện tượng                            | Cách xử lý                                                            |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| Trang chủ hiện thiết lập              | Kiểm tra 5 biến backend bắt buộc, redeploy                            |
+| Không thấy block trường sau đăng nhập | Quản trị tổng tạo đơn vị và cấp membership; kiểm tra unit active      |
+| Không thấy quyền quản trị tổng        | Tạo profile qua Auth rồi chạy lệnh bootstrap SQL đúng email           |
+| Không gửi được email/reset            | Kiểm tra SMTP, rate limit, Site URL, Redirect URL và email template   |
+| Không lưu nguồn được                  | Kiểm tra migration, service key, encryption key và thông báo ánh xạ   |
+| Host bị chặn                          | Kiểm tra hostname/IP và đường mạng; không còn bước cấp host           |
+| Nguồn nội bộ không truy cập được      | Kiểm tra mạng/cầu nối được cấp, không chỉ thêm allowlist              |
+| Giải mã secret lỗi                    | Khôi phục đúng encryption key hoặc nhập lại credentials               |
+| API trả 401/403                       | Kiểm tra token/tài khoản nguồn; quyền UNIHUB không tự cấp quyền nguồn |
+| Tổng không khớp hoặc mã trùng         | Kiểm tra total path, page/offset, view một dòng/sinh viên             |
+| Excel mất sau reload/chuyển trường    | Nhập lại file gốc; đây là nguồn trong phiên, không phải lưu lâu dài   |
 
 Cấu trúc: app/[unit]/ là workspace; app/api/ là backend; components/ là UI; lib/server/ giữ xác thực/adapter; supabase/migrations/ giữ SQL; tests/ và scripts/qa-live-server.ts chỉ phục vụ kiểm tra.
 
 Bản kế tiếp: **V1.2.0 — Advanced Student Search & Export**, bộ lọc AND/OR theo nhóm, nhiều giá trị, khoảng ngày/số, dán nhiều mã, quản lý trường và xuất linh hoạt. Gửi ZIP mới nhất này khi tiếp tục nâng cấp.
 
-## Cấu hình host/database hoàn toàn trên app (V1.1.1)
+## Cấu hình nguồn trực tiếp trên app
 
-1. Quản trị tổng mở block trường → Nguồn dữ liệu → **Host được phép**. Chọn API hoặc Database, nhập hostname/IP không kèm giao thức/cổng/path. Cho phép mạng nội bộ chỉ khi có nhu cầu và đường mạng được cấp. HTTP chỉ được phép khi bật tùy chọn này cho chính host đó; nguồn công khai nên dùng HTTPS.
-2. Chọn **Thêm nguồn**: API nhập Base URL/endpoint/token; database nhập hostname, port, database, schema/view, tài khoản, mật khẩu, TLS và mapping. Lưu rồi kiểm tra kết nối.
-3. Lặp lại cho trường khác. Host và cấu hình tách theo đơn vị; nguồn và secret vẫn được lưu/mã hóa như V1.1.0. Quản trị đơn vị xem danh sách host và cấu hình nguồn trong phạm vi được cấp; chỉ quản trị tổng thêm/thu hồi host.
-4. Các biến cũ `UNIHUB_ALLOWED_API_HOSTS`, `UNIHUB_ALLOWED_DB_HOSTS`, `UNIHUB_ALLOW_PRIVATE_HOSTS` không còn được đọc, có thể xóa khỏi Vercel. Host cũ không tự nhập từ env: cần thêm lại trong app sau migration trước khi dùng nguồn cũ. Thay đổi host có hiệu lực cho request đọc/kiểm tra mới, không hủy snapshot đã tải hoặc request đang chạy.
-5. Env Vercel chỉ giữ kết nối nền tảng Supabase/Auth, khóa service-role, khóa mã hóa, URL UNIHUB và bật/tắt demo. Không điền database/password của trường vào env.
+Quản trị đơn vị mở Nguồn dữ liệu → Thêm nguồn → nhập địa chỉ và thông tin xác thực → Kiểm tra. Không cần quản trị tổng cấp host trước. Các env UNIHUB_ALLOWED_API_HOSTS, UNIHUB_ALLOWED_DB_HOSTS và UNIHUB_ALLOW_PRIVATE_HOSTS từ bản cũ không được sử dụng.
 
-Cho phép host trong app không làm Vercel tự truy cập được mạng LAN của trường. Trường dùng database nội bộ cần API/cầu nối hoặc đường mạng do đơn vị cấp. Không có quyền eOffice không đồng nghĩa được quyền database.
+Bảng `unihub_host_rules` và migration 002 được giữ để không phá dữ liệu/khả năng quay lại, nhưng app V1.1.3 không đọc hay sửa bảng này. Không phải xóa bảng hoặc chạy lại SQL. Nếu quay lại V1.1.2, danh sách host cũ lại áp dụng.
 
-Kiểm tra HTTP sau production build: `npm run test:http` (cần cổng 3120/3133 trống, dùng fixture hư cấu cục bộ).
+Việc bỏ cấp host không tạo đường mạng/VPN. Database nội bộ vẫn phải truy cập được từ máy chạy UNIHUB. Tài khoản quản trị nguồn cần được đơn vị cấp quyền.
+
+`npm run test:http` kiểm tra nguồn REST trên production server thử nghiệm cục bộ, không có bảng host-policy trong fixture; cần cổng 3120/3133 trống.
 
 ## 14. Nguồn Website và màn hình eOffice
 
 ### Thao tác của quản trị
 
-1. Mở EPU → Nguồn dữ liệu. Quản trị tổng thêm `eoffice.epu.edu.vn` ở **Host được phép**, loại API (bao gồm kết nối Website). Không cần thêm biến Vercel cho host nguồn.
+1. Mở EPU → Nguồn dữ liệu. Quản trị đơn vị trực tiếp nhập địa chỉ website; không thêm host ở nơi khác hoặc env Vercel.
 2. Thêm nguồn → Website · eOffice EPU. Nhập tên, địa chỉ gốc `https://eoffice.epu.edu.vn/`, username/password có quyền đọc sinh viên. Địa chỉ gốc không gồm đường dẫn màn hình. Chọn nguồn chính nếu muốn sử dụng cho Sinh viên.
 3. Trong Màn hình tích hợp, chỉ nhập `/QLSV/HSSV_DanhSachHoSoSinhVien`; bật màn hình. Nguồn hiện có một binding Sinh viên, cấu trúc profile có thể mở rộng sau; chưa có trình quản lý mọi phân hệ/màn hình tùy ý.
 4. Lưu rồi chọn **Kiểm tra kết nối**. Việc lưu không đồng nghĩa đã đăng nhập thành công. `Đã kiểm tra` xác nhận mở màn hình và có cấu hình request/field; cần tra cứu đối chiếu eOffice để nghiệm thu dữ liệu.
@@ -260,21 +266,22 @@ Phiên hết hạn được thử đăng nhập lại một lần khi kiểm tra
 
 ### Nhận diện màn hình và ánh xạ kỹ thuật
 
-Không thực thi script của nguồn và không nhúng HTML nguồn vào UNIHUB. Connector chỉ đọc khai báo Kendo `transport.read` khi tìm được đúng một endpoint không mơ hồ; nhận diện bộ lọc dạng `parameter: $("#control").val()` và danh mục select HTML. Cột Kendo có tên/tiêu đề phù hợp có thể ánh xạ về các trường chuẩn. Script phức tạp, nhiều endpoint, danh mục phụ thuộc hoặc JavaScript tùy biến cần khai báo/điều chỉnh profile từ request thật.
+Không thực thi script của nguồn và không nhúng HTML nguồn vào UNIHUB. Connector đọc cấu trúc Kendo Grid khai báo trong inline script và DOM bảng có ID. Chọn một bảng đích rõ ràng rồi chỉ đọc object/hàm `transport.read.data` được bảng đó tham chiếu. Hỗ trợ hàm khai báo, hàm inline/arrow, biến object/function và phạm vi từ vựng đơn giản, kể cả tham chiếu hàm global giữa inline scripts; không chạy JavaScript. `.val()` và `.data("kendoDropDownList"|"kendoComboBox").value()` có thể gắn với control; danh mục select HTML và mapping cột nằm trong đúng bảng. Hàm có nhánh/biến đổi phức tạp, parameterMap/schema.parse tùy biến, code tải ngoài hoặc danh mục phụ thuộc cần profile/adapter rõ ràng.
 
 Các thuộc tính JSON `config.website`:
 
-| Thuộc tính                                          | Ý nghĩa                                                                                                           |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| loginPath                                           | Đường dẫn form đăng nhập nội bộ, mặc định /login.html                                                             |
-| screenPath / screenEnabled                          | Màn hình Sinh viên và trạng thái                                                                                  |
-| dataPath                                            | Endpoint JSON đọc danh sách; để trống để nhận diện Kendo nếu tương thích                                          |
-| method / encoding                                   | GET hoặc POST; form hoặc json                                                                                     |
-| itemsPath / totalPath                               | Đường dẫn JSON danh sách/tổng, mặc định Data/Total; bắt buộc có tổng                                              |
-| pageParam / sizeParam                               | Tham số số trang bắt đầu từ 1 và kích thước trang; mặc định page/pageSize                                         |
-| filters                                             | Mỗi bộ lọc: id, label, param; control là id/name select để đọc danh mục HTML                                      |
-| optionsPath / optionsItems / valueField / textField | Thuộc từng filter, endpoint danh mục JSON GET cùng origin, tối đa 1.000 lựa chọn; mặc định Value/Text             |
-| detailPath / detailParam / detailItemsPath          | Tùy chọn endpoint JSON GET hồ sơ chi tiết, tham số mã và đường dẫn đối tượng; mặc định không có endpoint chi tiết |
+| Thuộc tính                                          | Ý nghĩa                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| gridId / filterMode                                 | ID bảng tùy chọn; auto nhận diện theo binding, manual dùng đúng filters khai báo (kể cả danh sách rỗng có chủ đích) |
+| loginPath                                           | Đường dẫn form đăng nhập nội bộ, mặc định /login.html                                                               |
+| screenPath / screenEnabled                          | Màn hình Sinh viên và trạng thái                                                                                    |
+| dataPath                                            | Endpoint JSON đọc danh sách; để trống để nhận diện Kendo nếu tương thích                                            |
+| method / encoding                                   | GET hoặc POST; form hoặc json                                                                                       |
+| itemsPath / totalPath                               | Đường dẫn JSON danh sách/tổng, mặc định Data/Total; bắt buộc có tổng                                                |
+| pageParam / sizeParam                               | Tham số số trang bắt đầu từ 1 và kích thước trang; mặc định page/pageSize                                           |
+| filters                                             | Mỗi bộ lọc: id, label, param; control là id/name select để đọc danh mục HTML                                        |
+| optionsPath / optionsItems / valueField / textField | Thuộc từng filter, endpoint danh mục JSON GET cùng origin, tối đa 1.000 lựa chọn; mặc định Value/Text               |
+| detailPath / detailParam / detailItemsPath          | Tùy chọn endpoint JSON GET hồ sơ chi tiết, tham số mã và đường dẫn đối tượng; mặc định không có endpoint chi tiết   |
 
 Ví dụ cấu trúc hư cấu (không phải hợp đồng EPU đã xác minh):
 
@@ -317,8 +324,29 @@ Ví dụ cấu trúc hư cấu (không phải hợp đồng EPU đã xác minh):
 
 Đã khảo sát được HTML đăng nhập công khai. URL màn hình sinh viên chưa đăng nhập chuyển về login; chưa đọc màn hình được cấp quyền, chưa biết hợp đồng bộ lọc/dữ liệu thật. Cần tài khoản có quyền và khảo sát sau đăng nhập để cấu hình profile, so sánh danh sách, tổng, lớp/khoa và địa chỉ với eOffice. Nếu nguồn trả bảng HTML thuần, lệnh gọi JavaScript động, phân trang offset khác hoặc danh mục phụ thuộc nhiều cấp, cần bổ sung adapter tương ứng; không khẳng định tự hỗ trợ mọi trường hợp.
 
-UNIHUB trên Vercel phải truy cập được mạng của nguồn. Không tắt kiểm tra TLS; HTTP chỉ dùng cho host nội bộ được quản trị tổng cho phép. Thu hồi host sẽ chặn lần gọi mạng tiếp theo.
+UNIHUB trên Vercel phải truy cập được mạng của nguồn. Không tắt kiểm tra TLS. HTTP chỉ dùng cho địa chỉ nội bộ; HTTPS cho nguồn công khai. Tắt nguồn để ngừng truy vấn mới.
 
 ### Nâng cấp và quay lại
 
-Từ V1.1.1: sao lưu cấu hình/Supabase theo quy trình của Boss → chạy 003 → deploy source → cấp host → cấu hình Website → nghiệm thu. 001/002 không cần chạy lại. Migration 003 thêm loại nguồn và kho session mã hóa, không thay credential/nguồn API/database cũ. Khi quay lại V1.1.1, chọn API/database làm nguồn chính trước; giữ bảng session/migration, không drop dữ liệu. Không đổi khóa mã hóa khi nâng cấp.
+Từ V1.1.1: sao lưu cấu hình/Supabase theo quy trình của Boss → chạy 003 → deploy source → cấu hình Website → nghiệm thu. 001/002 không cần chạy lại. Migration 003 thêm loại nguồn và kho session mã hóa, không thay credential/nguồn API/database cũ. Khi quay lại V1.1.1, chọn API/database làm nguồn chính trước; giữ bảng session/migration, không drop dữ liệu. Không đổi khóa mã hóa khi nâng cấp.
+
+## Vận hành và phạm vi V1.1.3
+
+Nguồn công khai dùng HTTPS. Tự kiểm tra hostname/DNS, chặn loopback/vùng hệ thống và metadata từ production; khi chạy app local với UNIHUB_APP_URL là HTTP localhost/127.0.0.1 thì cho phép nguồn loopback để phát triển/thử nghiệm. Địa chỉ riêng LAN có thể kết nối trực tiếp nếu máy chủ có đường mạng. HTTP transport giữ nguyên origin, xác minh TLS và ghim kết quả DNS đã kiểm tra cho từng kết nối; không tự theo redirect. Website chỉ theo chuyển hướng cùng origin và có giới hạn; cookie không gửi domain khác.
+
+Bản này sửa lỗi `filters: Too big: expected array to have <=20 items` bằng giới hạn đúng phạm vi tìm kiếm và giữ đủ bộ lọc, không chỉ tăng ngưỡng. Kết quả nhận diện chưa chắc chắn trả `ready=false` và lưu `mapping_required`, không phải đã lấy được dữ liệu sinh viên. Mã bảng (tùy chọn) có trên form quản trị; JSON nâng cao có `filterMode: "manual"` khi cần request được cấu hình rõ. `filters` đã khai báo ở bản cũ được giữ nguyên và được coi là mapping thủ công.
+
+Nâng từ V1.1.2: chỉ thay source và deploy; không cần migration mới, không tạo lại khóa mã hóa, không xóa nguồn/session/Supabase. Cấu hình mới có giá trị mặc định tương thích; phiên cũ được tái dùng khi fingerprint tương thích. Nếu nguồn cần xác nhận ở thiết bị khác, vẫn không tự ngắt phiên đó.
+
+Chưa có HTML/request EPU được cấp quyền hoặc credential thử nghiệm trong phiên xây dựng. Đã kiểm tra bằng fixture tái hiện hơn 20 trường popup, nhiều bảng, filter thực sự >20 và cấu hình mơ hồ. Cần đối chiếu kết quả trên EPU thật sau deploy; có thể vẫn cần ánh xạ request cụ thể nếu script nguồn không thuộc dạng hỗ trợ.
+
+### Đồng bộ repository khi nâng từ V1.1.2
+
+Cần đồng bộ đầy đủ cả tệp thêm/sửa và tệp bị loại bỏ. Nếu dùng Zipverra, chọn chế độ đồng bộ có xóa tệp cũ không còn trong ZIP; nếu dùng git, xem diff và xóa các tệp dưới đây trước build/commit:
+
+- `components/host-policy.tsx`
+- `app/api/institutions/[id]/hosts/route.ts`
+- `tests/hosts.spec.ts`
+- `scripts/qa-hosts-http.ts` (đổi thành `scripts/qa-sources-http.ts`)
+
+Không chỉ chép đè tệp mới rồi giữ lại route/test cũ. Giữ `.env` của deployment và khóa mã hóa hiện có; không đưa secret vào Git. Không cần chạy SQL mới từ V1.1.2.

@@ -152,3 +152,88 @@ test("Website source signs in with encrypted credentials, queries filters at sou
     data: { mode: "normal" },
   });
 });
+
+test("ambiguous source screen persists mapping-required status and recovers by selecting the target grid", async ({
+  page,
+}) => {
+  await login(page);
+  const source = {
+    ...(await import("../lib/portal")).defaultSource(),
+    kind: "website",
+    name: "Ambiguous fixture",
+    is_primary: true,
+    secret: { username: "fixture-user", password: "fixture-password" },
+  };
+  source.config.baseUrl = "http://127.0.0.1:3133";
+  source.config.mapping = {};
+  const saved = await page.request.post(`/api/institutions/${epu}/sources`, {
+    headers: { Origin: "http://127.0.0.1:3120" },
+    data: source,
+  });
+  expect(saved.ok()).toBeTruthy();
+  const id = (await saved.json()).id;
+  try {
+    await page.request.post("http://127.0.0.1:3133/__portal_mode", {
+      data: { mode: "ambiguous" },
+    });
+    const checked = await page.request.post(
+      `/api/institutions/${epu}/sources/${id}/test`,
+      { headers: { Origin: "http://127.0.0.1:3120" }, data: {} },
+    );
+    expect(checked.ok()).toBeTruthy();
+    const metadata = await checked.json();
+    expect(metadata.ready).toBe(false);
+    expect(metadata.message).toContain("nhiều bảng");
+    expect(metadata.message).not.toContain("Too big");
+    await page.goto("/epu/sources");
+    let card = page.locator(".source-card").filter({
+      has: page.getByRole("heading", {
+        name: "Ambiguous fixture",
+        exact: true,
+      }),
+    });
+    await expect(card).toContainText("Chờ ánh xạ màn hình");
+    await expect(card).not.toContainText("Chưa kiểm tra");
+    await card.getByRole("button", { name: "Cấu hình", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("Mã bảng dữ liệu (tùy chọn)", { exact: true })
+      .fill("grid");
+    await dialog
+      .getByRole("button", { name: "Lưu cấu hình", exact: true })
+      .click();
+    await expect(dialog).not.toBeVisible();
+    await card
+      .getByRole("button", { name: "Kiểm tra kết nối", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText("Đã mở màn hình");
+    await expect(card).toContainText("Đã kiểm tra");
+    await page.screenshot({
+      path: "/tmp/unihub-113-sources.png",
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.goto("/epu/students/search");
+    await expect(page.getByLabel("Khoa", { exact: true })).toBeVisible();
+    await page.getByLabel("Khoa", { exact: true }).selectOption("it");
+    await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+    await expect(page.locator(".results-meta")).toContainText("27 hồ sơ");
+    await page
+      .getByRole("link", { name: "Nguồn dữ liệu", exact: true })
+      .click();
+    await expect(
+      page.getByText("Nguồn Website · dữ liệu lấy theo từng truy vấn", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: "/tmp/unihub-113-sources.png",
+      fullPage: true,
+      animations: "disabled",
+    });
+  } finally {
+    await page.request.post("http://127.0.0.1:3133/__portal_mode", {
+      data: { mode: "normal" },
+    });
+  }
+});

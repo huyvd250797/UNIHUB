@@ -71,12 +71,6 @@ const tables: Record<string, any[]> = {
       can_export: true,
     },
   ],
-  unihub_host_rules: [unitA, unitB].map((institution_id) => ({
-    institution_id,
-    kind: "api",
-    hostname: "127.0.0.1",
-    allow_private: true,
-  })),
   unihub_website_sessions: [],
   unihub_sources: [],
   unihub_audit_log: [],
@@ -189,7 +183,12 @@ const server = createServer(async (req, res) => {
         return;
       }
       if (url.pathname.includes("HSSV_")) {
-        html(screenHtml);
+        html(
+          screenHtml +
+            (portalMode === "ambiguous"
+              ? '<div id="other"></div><script>$("#other").kendoGrid({dataSource:{transport:{read:{url:"/other",type:"POST"}}},columns:[{field:"OtherCode",title:"Mã sinh viên"},{field:"OtherName",title:"Họ tên"}]});</script>'
+              : ""),
+        );
         return;
       }
       if (portalMode === "html") {

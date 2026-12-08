@@ -12,7 +12,6 @@ import {
 import { useWorkspace } from "@/components/workspace-provider";
 import { usePortal } from "@/components/portal-provider";
 import { PageHeading, Badge, Empty, Modal } from "@/components/ui";
-import { HostPolicy } from "@/components/host-policy";
 import { SourceEditor } from "@/components/source-editor";
 import { type SourcePublic } from "@/lib/portal";
 import { api } from "@/lib/client-api";
@@ -94,12 +93,18 @@ export default function Sources() {
           <div>
             <h2>{source.name}</h2>
             <p>
-              {students.length} sinh viên ·{" "}
-              {source.kind === "live"
-                ? "Dữ liệu từ nguồn chính"
-                : source.kind === "demo"
-                  ? "Dữ liệu minh họa"
-                  : "Excel trong phiên"}
+              {source.kind === "website" ? (
+                "Nguồn Website · dữ liệu lấy theo từng truy vấn"
+              ) : (
+                <>
+                  {students.length} sinh viên ·{" "}
+                  {source.kind === "live"
+                    ? "Dữ liệu từ nguồn chính"
+                    : source.kind === "demo"
+                      ? "Dữ liệu minh họa"
+                      : "Excel trong phiên"}
+                </>
+              )}
             </p>
           </div>
         </section>
@@ -114,13 +119,6 @@ export default function Sources() {
         Một đơn vị có thể lưu nhiều nguồn. Nguồn chính cung cấp dữ liệu cho Sinh
         viên. Sau khi lưu, kiểm tra kết nối và ánh xạ trước khi khai thác.
       </div>
-      {!unit.demo && (
-        <HostPolicy
-          key={unit.id}
-          institutionId={unit.id}
-          canEdit={!!portal.context.user?.global_admin}
-        />
-      )}
       {websiteMessage && (
         <div className="notice" role="status">
           {websiteMessage}

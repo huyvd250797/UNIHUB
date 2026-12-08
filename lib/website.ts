@@ -32,6 +32,12 @@ export const websiteFilterSchema = z
   .strict();
 export const websiteSchema = z
   .object({
+    gridId: z
+      .string()
+      .regex(/^[A-Za-z_][A-Za-z0-9_-]*$|^$/)
+      .max(100)
+      .default(""),
+    filterMode: z.enum(["auto", "manual"]).default("auto"),
     loginPath: relativePath
       .refine((v) => !!v, "Cần đường dẫn đăng nhập.")
       .default("/login.html"),
@@ -58,7 +64,13 @@ export const websiteSchema = z
       .string()
       .regex(/^[A-Za-z][A-Za-z0-9_]*$/)
       .default("pageSize"),
-    filters: z.array(websiteFilterSchema).max(20).default([]),
+    filters: z
+      .array(websiteFilterSchema)
+      .max(
+        128,
+        "Màn hình có quá nhiều bộ lọc; cần cấu hình request cụ thể, không cắt bớt điều kiện.",
+      )
+      .default([]),
   })
   .strict()
   .superRefine((v, ctx) => {

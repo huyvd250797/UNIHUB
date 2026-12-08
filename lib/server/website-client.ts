@@ -1,7 +1,10 @@
+import { inspectScreen } from "./screen-discovery";
+import { websiteSchema } from "../website";
+import { fetchSource } from "./source-http";
 import { createCipheriv, pbkdf2Sync } from "node:crypto";
 import { CookieJar } from "tough-cookie";
 import { load } from "cheerio";
-import { AppError, assertAllowedHost, type HostRule } from "./security";
+import { AppError, assertSourceHost } from "./security";
 import {
   type WebsiteConfig,
   type WebsiteFilter,
@@ -53,7 +56,6 @@ export class WebsiteClient {
   readonly loginPath: string;
   constructor(
     readonly source: StoredSource,
-    readonly rules: HostRule[],
     stored?: string,
   ) {
     const url = new URL(source.config.baseUrl);
@@ -86,10 +88,10 @@ export class WebsiteClient {
         400,
         "Website không được chuyển thông tin đăng nhập sang domain khác.",
       );
-    const rule = await assertAllowedHost(url.hostname, "api", this.rules);
+    const rule = await assertSourceHost(url.hostname);
     if (
       url.protocol !== "https:" &&
-      !(url.protocol === "http:" && rule.allow_private)
+      !(url.protocol === "http:" && rule.allowHttp)
     )
       throw new AppError(400, "Website phải dùng HTTPS.");
     const headers: Record<string, string> = {
@@ -120,12 +122,10 @@ export class WebsiteClient {
     if (ajax) headers["X-Requested-With"] = "XMLHttpRequest";
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetchSource(url, {
         method,
         headers,
         body,
-        redirect: "manual",
-        cache: "no-store",
         signal: AbortSignal.timeout(10000),
       });
     } catch {
@@ -288,66 +288,9 @@ export function hiddenInputs(html: string) {
   });
   return values;
 }
-// Only declarative Kendo transport.read is inspected; no source JavaScript is executed.
+export { inspectScreen } from "./screen-discovery";
 export function discoverProfile(html: string, configured: WebsiteConfig) {
-  const $ = load(html);
-  let profile = { ...configured, filters: [...configured.filters] };
-  if (!profile.dataPath) {
-    const reads = [
-      ...html.matchAll(
-        /["']?read["']?\s*:\s*\{[^{}]{0,1500}?["']?url["']?\s*:\s*["']([^"']+)["']([^{}]{0,500})\}/g,
-      ),
-    ];
-    const unique = [...new Set(reads.map((m) => m[1]))];
-    if (unique.length === 1) {
-      profile.dataPath = unique[0];
-      const method = reads[0][0].match(
-        /["']?(?:type|method)["']?\s*:\s*["'](GET|POST)["']/i,
-      );
-      if (method) profile.method = method[1].toUpperCase() as "GET" | "POST";
-    }
-  }
-  if (!profile.filters.length) {
-    // MVC parameter function: { parameter: $("#control").val() }. Other expressions require explicit mapping.
-    const mappings = [
-      ...html.matchAll(
-        /["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*:\s*\$\(["']#([A-Za-z_][A-Za-z0-9_]*)["']\)\.val\(\)/g,
-      ),
-    ];
-    const used = new Set<string>();
-    for (const m of mappings) {
-      const control = $("[id]")
-        .filter((_, el) => $(el).attr("id") === m[2])
-        .first();
-      if (
-        !control.length ||
-        control.attr("type") === "password" ||
-        control.attr("type") === "hidden" ||
-        used.has(m[1])
-      )
-        continue;
-      used.add(m[1]);
-      const label =
-        $("label")
-          .filter((_, el) => $(el).attr("for") === m[2])
-          .first()
-          .text()
-          .trim() ||
-        control.attr("placeholder") ||
-        m[1];
-      profile.filters.push({
-        id: m[1],
-        param: m[1],
-        control: m[2],
-        label,
-        optionsPath: "",
-        optionsItems: "",
-        valueField: "Value",
-        textField: "Text",
-      });
-    }
-  }
-  return profile;
+  return inspectScreen(html, configured).profile;
 }
 export async function filterDefinitions(
   client: WebsiteClient,
@@ -409,40 +352,8 @@ export async function filterDefinitions(
   }
   return definitions;
 }
-export function inferredMapping(html: string) {
-  const aliases: Record<string, string> = {
-    masinhvien: "code",
-    masv: "code",
-    mssv: "code",
-    hoten: "fullName",
-    hovaten: "fullName",
-    hodem: "lastName",
-    ten: "firstName",
-    lop: "className",
-    tenlop: "className",
-    tinh: "province",
-    tinhthanh: "province",
-    tinhthanhpho: "province",
-    xaphuong: "ward",
-    phuongxa: "ward",
-    diachi: "address",
-    diachichitiet: "address",
-  };
-  const normalize = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/gi, "d")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-  const mapping: Record<string, string> = {};
-  for (const m of html.matchAll(
-    /["']field["']\s*:\s*["']([A-Za-z_][A-Za-z0-9_]*)["'][^{}]{0,500}?["']title["']\s*:\s*["']([^"']+)["']/g,
-  )) {
-    const key = aliases[normalize(m[2])] || aliases[normalize(m[1])];
-    if (key) mapping[key] = m[1];
-  }
-  return mapping;
+export function inferredMapping(html: string, configured?: WebsiteConfig) {
+  return inspectScreen(html, configured || websiteSchema.parse({})).mapping;
 }
 export async function websitePage(
   client: WebsiteClient,
@@ -520,7 +431,7 @@ export async function websitePage(
     throw new AppError(422, "Nguồn trả trang rỗng trước tổng số bản ghi.");
   const mapping = Object.keys(config.mapping).length
     ? config.mapping
-    : inferredMapping(html);
+    : inferredMapping(html, p);
   if (
     !mapping.code ||
     (!mapping.fullName && (!mapping.lastName || !mapping.firstName))
@@ -573,7 +484,7 @@ export async function websiteDetail(
     throw new AppError(422, "Chưa ánh xạ đúng đối tượng hồ sơ chi tiết.");
   const mapping = Object.keys(config.mapping).length
     ? config.mapping
-    : inferredMapping(html);
+    : inferredMapping(html, p);
   const student = mappedStudent(row, { ...config, mapping });
   if (student.code !== code)
     throw new AppError(422, "Mã hồ sơ chi tiết không khớp sinh viên yêu cầu.");

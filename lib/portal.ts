@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { websiteSchema } from "./website";
-export const RELEASE = "Website Sources & eOffice Student Connector";
+export const RELEASE = "Simplified Sources & Filter Discovery Fix";
 export type Institution = {
   id: string;
   slug: string;

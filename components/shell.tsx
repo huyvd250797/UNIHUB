@@ -118,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="topbar-right">
           <button className="version" onClick={() => setRelease(true)}>
-            V1.1.2<span>Multi-Institution</span>
+            V1.1.3<span>Multi-Institution</span>
           </button>
           <div className="theme-switch" aria-label="Chế độ giao diện">
             {[
@@ -247,11 +247,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <strong>
                       {source.kind === "live"
                         ? "Dữ liệu nguồn trực tiếp"
-                        : source.kind === "excel"
-                          ? "Excel trong phiên"
-                          : unit?.demo
-                            ? "Workspace minh họa"
-                            : "Chưa lấy dữ liệu"}
+                        : source.kind === "website"
+                          ? "Website · tra cứu tại nguồn"
+                          : source.kind === "excel"
+                            ? "Excel trong phiên"
+                            : unit?.demo
+                              ? "Workspace minh họa"
+                              : "Chưa lấy dữ liệu"}
                     </strong>
                     <small>{unit!.name}</small>
                   </div>
@@ -323,7 +325,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </span>
-            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.2</button>
+            <button onClick={() => setRelease(true)}>UNIHUB · V1.1.3</button>
           </footer>
         </main>
       </div>
@@ -478,7 +480,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {release && (
         <Modal
-          title="UNIHUB V1.1.2"
+          title="UNIHUB V1.1.3"
           description={RELEASE}
           onClose={() => setRelease(false)}
         >
@@ -487,7 +489,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <h3>Một cổng dữ liệu cho nhiều đơn vị</h3>
             <p>
               Đăng nhập và phân quyền; cấu hình nhiều trường; nguồn API/database
-              riêng; cấp hostname trên app không cần redeploy; ánh xạ dữ liệu; bảo vệ thông tin xác thực ở backend.
+              riêng; nhập địa chỉ nguồn không cần cấp host; ánh xạ dữ liệu; bảo
+              vệ thông tin xác thực ở backend.
             </p>
             <div className="notice">
               <Info size={18} />

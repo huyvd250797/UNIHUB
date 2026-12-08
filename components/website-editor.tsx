@@ -1,4 +1,5 @@
 "use client";
+import { ZodError } from "zod";
 import { useState } from "react";
 import { Modal, Toggle } from "./ui";
 import { api } from "@/lib/client-api";
@@ -51,6 +52,7 @@ export function WebsiteEditor({
         ...JSON.parse(advanced),
         screenPath: w.screenPath,
         screenEnabled: w.screenEnabled,
+        gridId: w.gridId,
       });
       const data = sourceSchema.parse({
         ...form,
@@ -125,8 +127,8 @@ export function WebsiteEditor({
                 placeholder="https://eoffice.epu.edu.vn/"
               />
               <small>
-                Chỉ địa chỉ gốc. Quản trị tổng cấp host loại API tại Host được
-                phép.
+                Chỉ địa chỉ gốc. UNIHUB tự kết nối theo địa chỉ này; không cần
+                khai báo hostname riêng.
               </small>
             </label>
             <label className="field">
@@ -167,6 +169,19 @@ export function WebsiteEditor({
             />
             <small>
               UNIHUB ghép với địa chỉ website ở trên, dùng cùng phiên đăng nhập.
+            </small>
+          </label>
+          <label className="field">
+            <span>Mã bảng dữ liệu (tùy chọn)</span>
+            <input
+              aria-label="Mã bảng dữ liệu (tùy chọn)"
+              value={w.gridId}
+              onChange={(e) => website("gridId", e.target.value)}
+              placeholder="Để trống khi màn hình chỉ có một bảng"
+            />
+            <small>
+              Dùng ID bảng khi trang có nhiều bảng; không phải đường dẫn
+              website.
             </small>
           </label>
           <Toggle

@@ -2,7 +2,12 @@
 import { createServer } from "node:http";
 import { epuPassword } from "../../lib/server/website-client";
 export const loginHtml = `<form action="/login.html" method="post"><input type="hidden" name="__RequestVerificationToken" value="fixture-csrf"><input name="UserName"><input name="Password" type="password"></form><script>/* PMTEncryptData /Common/GetPrivateKey */</script>`;
-export const screenHtml = `<label for="Faculty">Khoa</label><select id="Faculty"><option value="">Tất cả</option><option value="it">Công nghệ thông tin</option><option value="ee">Điện</option></select><label for="Query">Mã hoặc họ tên</label><input id="Query"><input type="hidden" name="__RequestVerificationToken" value="fixture-csrf"><script>function filters(){return {faculty:$("#Faculty").val(),query:$("#Query").val()};}$("#grid").kendoGrid({"dataSource":{"transport":{"read":{"url":"/web/read","type":"POST"}}},"columns":[{"field":"student_code","title":"Mã sinh viên"},{"field":"full_name","title":"Họ tên"},{"field":"class_name","title":"Lớp"},{"field":"province","title":"Tỉnh"},{"field":"ward","title":"Xã phường"},{"field":"address","title":"Địa chỉ chi tiết"}]});</script>`;
+export const popupNoise =
+  Array.from({ length: 45 }, (_, i) => `<input id="popup${i}">`).join("") +
+  `<script>function popupOnly(){return {${Array.from({ length: 45 }, (_, i) => `p${i}:$("#popup${i}").val()`).join(",")}};}</script>`;
+export const screenHtml =
+  popupNoise +
+  `<div id="grid"></div><label for="Faculty">Khoa</label><select id="Faculty"><option value="">Tất cả</option><option value="it">Công nghệ thông tin</option><option value="ee">Điện</option></select><label for="Query">Mã hoặc họ tên</label><input id="Query"><input type="hidden" name="__RequestVerificationToken" value="fixture-csrf"><script>function filters(){return {faculty:$("#Faculty").val(),query:$("#Query").val()};}$("#grid").kendoGrid({"dataSource":{"transport":{"read":{"url":"/web/read","type":"POST","data":filters}}},"columns":[{"field":"student_code","title":"Mã sinh viên"},{"field":"full_name","title":"Họ tên"},{"field":"class_name","title":"Lớp"},{"field":"province","title":"Tỉnh"},{"field":"ward","title":"Xã phường"},{"field":"address","title":"Địa chỉ chi tiết"}]});</script>`;
 export const rows = Array.from({ length: 53 }, (_, i) => ({
   student_code: `00${String(i + 1).padStart(3, "0")}`,
   full_name: `Sinh viên thử ${i + 1}`,

@@ -30,7 +30,11 @@ export function route(
         return json(
           {
             error: e.issues
-              .map((i) => `${i.path.join(".")}: ${i.message}`)
+              .map((i) =>
+                i.path.includes("filters")
+                  ? "Cấu hình bộ lọc chưa hợp lệ. Kiểm tra số lượng, tên tham số và ánh xạ màn hình."
+                  : `${i.path.join(".")}: ${i.message}`,
+              )
               .slice(0, 6)
               .join("; "),
           },

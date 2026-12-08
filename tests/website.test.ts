@@ -51,6 +51,7 @@ test("screen inspection reads declarative Kendo transport, filter controls and c
   );
 });
 test("MVC login obtains CSRF and encrypted password, reuses cookie and queries real pages with source filters", async () => {
+  process.env.UNIHUB_APP_URL="http://127.0.0.1:3000";
   const fixture = websiteFixture();
   await new Promise<void>((r) => fixture.server.listen(0, "127.0.0.1", r));
   const port = (fixture.server.address() as any).port;
@@ -67,11 +68,8 @@ test("MVC login obtains CSRF and encrypted password, reuses cookie and queries r
       baseUrl: `http://127.0.0.1:${port}`,
     },
   };
-  const rules = [
-    { kind: "api" as const, hostname: "127.0.0.1", allow_private: true },
-  ];
   try {
-    const client = new WebsiteClient(source, rules);
+    const client = new WebsiteClient(source);
     const html = await client.login({
       username: "fixture-user",
       password: "fixture-password",
@@ -101,7 +99,7 @@ test("MVC login obtains CSRF and encrypted password, reuses cookie and queries r
       "00001",
     );
     assert.equal(detail.student.address, "Địa chỉ mẫu");
-    const next = new WebsiteClient(source, rules, client.serialize());
+    const next = new WebsiteClient(source, client.serialize());
     assert.ok((await next.screen()).includes("kendoGrid"));
     assert.equal(fixture.logins, 1);
     await assert.rejects(
@@ -118,7 +116,7 @@ test("MVC login obtains CSRF and encrypted password, reuses cookie and queries r
     fixture.setMode("confirm");
     await assert.rejects(
       () =>
-        new WebsiteClient(source, rules).login({
+        new WebsiteClient(source).login({
           username: "fixture-user",
           password: "fixture-password",
         }),
