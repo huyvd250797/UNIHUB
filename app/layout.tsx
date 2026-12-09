@@ -1,33 +1,25 @@
 import type { Metadata } from "next";
-import { WorkspaceProvider } from "@/components/workspace-provider";
-import { Shell } from "@/components/shell";
-import { PortalProvider } from "@/components/portal-provider";
+import localFont from "next/font/local";
 import "./globals.css";
-
+const font = localFont({
+  src: [
+    { path: "../public/fonts/BeVietnamPro-400.ttf", weight: "400" },
+    { path: "../public/fonts/BeVietnamPro-500.ttf", weight: "500" },
+    { path: "../public/fonts/BeVietnamPro-600.ttf", weight: "600" },
+    { path: "../public/fonts/BeVietnamPro-700.ttf", weight: "700" },
+  ],
+  variable: "--font-body",
+  display: "swap",
+});
 export const metadata: Metadata = {
-  title: {
-    default: "UNIHUB · Cổng dữ liệu & báo cáo",
-    template: "%s · UNIHUB",
-  },
-  description:
-    "Dashboard và phân hệ Sinh viên — Secure Access & Multi-Institution Live Data V1.1.3",
+  title: "UNIHUB · eOffice Connection Proof",
+  description: "Không gian kiểm chứng kết nối dữ liệu sinh viên eOffice.",
   robots: { index: false, follow: false },
-  icons: { icon: "/icon.svg" },
 };
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" suppressHydrationWarning>
-      <body>
-        <PortalProvider>
-          <WorkspaceProvider>
-            <Shell>{children}</Shell>
-          </WorkspaceProvider>
-        </PortalProvider>
-      </body>
+    <html lang="vi" className={font.variable}>
+      <body>{children}</body>
     </html>
   );
 }

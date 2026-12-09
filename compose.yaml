@@ -1,0 +1,24 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file: .env.local
+    environment:
+      CONNECTOR_URL: http://worker:4100
+    depends_on:
+      - worker
+    restart: unless-stopped
+  worker:
+    build:
+      context: .
+      target: worker
+    env_file: .env.local
+    environment:
+      WORKER_HOST: 0.0.0.0
+      WORKER_PORT: 4100
+    init: true
+    shm_size: 1gb
+    restart: unless-stopped

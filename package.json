@@ -1,52 +1,36 @@
 {
-  "name": "unihub",
-  "version": "1.1.3",
+  "name": "unihub-connection-proof",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "dev": "next dev",
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "next dev",
+    "worker": "node --env-file-if-exists=.env.local --import tsx worker/server.ts",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "test:http": "node --import tsx scripts/qa-sources-http.ts"
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.120.0",
-    "acorn": "8.15.0",
-    "acorn-walk": "8.3.4",
-    "cheerio": "1.2.0",
-    "exceljs": "4.4.0",
-    "lucide-react": "^0.468.0",
-    "mssql": "12.8.4",
-    "mysql2": "3.26.1",
+    "lucide-react": "0.468.0",
     "next": "16.5.1",
-    "pg": "8.23.1",
+    "playwright": "1.65.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1",
-    "tough-cookie": "6.0.0",
-    "zod": "4.6.7"
+    "tsx": "4.23.15"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.2",
-    "@playwright/test": "^1.57.0",
-    "@types/mssql": "12.3.2",
-    "@types/node": "^24.0.0",
-    "@types/pg": "8.23.1",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "tsx": "^4.20.0",
-    "typescript": "^5.9.3"
-  },
-  "engines": {
-    "node": "24.x"
-  },
-  "overrides": {
-    "exceljs": {
-      "unzipper": "0.12.5",
-      "uuid": "11.1.1"
-    }
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
   }
 }

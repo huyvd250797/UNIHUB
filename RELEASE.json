@@ -1,0 +1,32 @@
+{
+  "app": "UNIHUB",
+  "version": "0.1.0",
+  "release": "eOffice Connection Proof",
+  "date": "2026-12-08",
+  "status": "source-built-live-acceptance-pending",
+  "productionBuild": "passed",
+  "unitAndConnectorTests": {
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "source": "synthetic localhost fixtures"
+  },
+  "uiAndProxyTests": {
+    "passed": 5,
+    "failed": 0,
+    "source": "production web + fixture worker"
+  },
+  "liveEpuAcceptance": false,
+  "githubPush": false,
+  "deployment": false,
+  "databaseMigrationRequired": false,
+  "hosting": {
+    "web": "Vercel or Node",
+    "connector": "separate persistent Node/Chromium worker"
+  },
+  "runtime": {
+    "node": "24.x",
+    "playwright": "1.65.2",
+    "tsx": "4.23.15"
+  }
+}

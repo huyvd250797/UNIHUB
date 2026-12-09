@@ -1,9 +1,9 @@
 node_modules/
 .next/
-out/
 .env*
 !.env.example
-*.tsbuildinfo
-playwright-report/
 test-results/
-.vercel/
+playwright-report/
+*.tsbuildinfo
+*.log
+artifacts/
